@@ -29,11 +29,13 @@ function run(args) {
     // Notices the end of a video. Shorts start over by themselves, so a jump from the end to the start counts too.
     // The page title carries the news to this script, which then presses the arrow key.
     config.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(`(() => {
+        window.glintAuto = 0;
         const last = new WeakMap();
         const wait = {until: 0};
         const over = () => {
             if (Date.now() < wait.until) return;
             wait.until = Date.now() + 2500;
+            window.glintAuto++;
             document.title = '${ENDED}' + document.title.replaceAll('${ENDED}', '');
         };
         document.addEventListener('ended', e => { if (e.target.tagName === 'VIDEO') over(); }, true);

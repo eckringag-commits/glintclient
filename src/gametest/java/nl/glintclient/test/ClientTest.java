@@ -317,6 +317,13 @@ public final class ClientTest implements FabricClientGameTest {
         c.setScreen(() -> null);
         check(nl.glintclient.Sounds.names().size() == 2, "sound list " + nl.glintclient.Sounds.names());
         check(nl.glintclient.Sounds.pluginLoaded, "voice chat did not load the plugin");
+        try {
+            java.nio.file.Path config = nl.glintclient.Config.dir().resolveSibling("voicechat/voicechat-client.properties");
+            if (Files.exists(config)) System.out.println("[test] voice chat settings " + Files.readAllLines(config).stream()
+                    .filter(l -> l.matches("(onboarding|muted|disabled|microphone).*")).toList());
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
         boolean ready = nl.glintclient.Sounds.voiceChatReady();
         c.runOnClient(mc -> nl.glintclient.Sounds.play("Test tone"));
         c.waitTicks(30);

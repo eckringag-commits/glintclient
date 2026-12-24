@@ -27,7 +27,7 @@ public final class MacCheck {
 
     /** A "video" of three seconds that starts over, like a Short. */
     private static final String LOOP = PAGE.replace("8000 * 60", "8000 * 3")
-            .replace("new Audio(URL", "document.createElement('video'); a.loop = true; a.src = (URL");
+            .replace("new Audio(URL", "document.createElement('video'); a.loop = true; a.src = (URL").replace("a.play()", "setInterval(() => { document.title = keys.join(' ') + ' t=' + a.currentTime + ' paused=' + a.paused + ' d=' + a.duration + ' found=' + window.glintAuto + ' err=' + (a.error && a.error.message); }, 1000); a.play()");
     private static final byte[] COVER = cover();
 
     private static byte[] cover() {
@@ -102,12 +102,16 @@ public final class MacCheck {
             bridge.stop();
         }
 
+        boolean scrolls = true;
         for (boolean auto : new boolean[] {true, false}) {
             w.open("http://127.0.0.1:" + server.getAddress().getPort() + "/loop", dir);
             w.autoScroll(auto);
-            Thread.sleep(14000);
+            for (int i = 0; i < 4; i++) {
+                Thread.sleep(3500);
+                System.out.println("[mac]   loop: " + w.state().replace('\n', '|'));
+            }
             System.out.println("[mac] auto scroll " + auto + ": " + w.state().replace('\n', '|'));
-            check(w.state().contains("ArrowDown") == auto, "auto scroll " + auto);
+            scrolls &= w.state().contains("ArrowDown") == auto;
         }
 
         for (String[] site : new String[][] {{"youtube", "https://www.youtube.com/shorts"}, {"tiktok", "https://www.tiktok.com/foryou"}}) {
@@ -133,6 +137,7 @@ public final class MacCheck {
         check(!w.isOpen(), "close");
         System.out.println("[mac] errors: " + Files.readString(dir.resolve("video-error.txt")).strip());
         check(keys, "keys do not arrive");
+        check(scrolls, "auto scroll");
         check(clicked, "clicks do not arrive");
         check(typed, "typing does not arrive");
         check(back, "right Option does not work");

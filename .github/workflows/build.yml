@@ -22,6 +22,8 @@ jobs:
           # A pretend microphone, so voice chat works here.
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=fake
+          mkdir -p build/run/realJar/config/voicechat
+          printf 'onboarding_finished=true\nmuted=false\ndisabled=false\n' > build/run/realJar/config/voicechat/voicechat-client.properties
           pactl set-default-sink fake && pactl set-default-source fake.monitor
           set -o pipefail
           if ! gradle testRealJar 2>&1 | tee /tmp/test.txt; then
