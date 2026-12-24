@@ -99,7 +99,7 @@ public final class Modules {
     public static final Slider espRange = new Slider("Range", 16, 128, 8, 64, "m");
     public static final Toggle espFill = new Toggle("Fill", true);
     public static final Module BLOCK_ESP = new Module("World", "BlockESP", false,
-            "See blocks through walls. Singleplayer, or creative mode on a server. Other blocks: oak_log, tnt",
+            "See blocks through walls, in singleplayer or creative. Other blocks: oak_log, tnt",
             espRange, espFill, espDiamond, espDebris, espEmerald, espGold, espIron, espRedstone, espLapis, espCoal,
             espChests, espSpawners, espCustom);
 
