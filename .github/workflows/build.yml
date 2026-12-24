@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,3 +19,10 @@ jobs:
         with:
           name: glintclient
           path: build/libs/*.jar
+      - name: Release bijwerken
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --target "$GITHUB_SHA" --title "Glint Client 1.0.0" --notes "Voor Minecraft 1.21.11 met Fabric Loader en Fabric API."
+          gh release upload v1.0.0 build/libs/glintclient-1.0.0.jar --clobber
