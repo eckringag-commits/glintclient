@@ -26,12 +26,25 @@ public final class WindowsCheck {
                 b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true);
                 for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + 60 * Math.sin(i / 4));
                 const a = new Audio(URL.createObjectURL(new Blob([b], {type: 'audio/wav'}))); document.body.append(a);
-                const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').fillRect(0, 0, 200, 200);
-                navigator.mediaSession.metadata = new MediaMetadata({title: 'T\\u00e9st song', artist: 'Glint', artwork: [{src: c.toDataURL(), sizes: '256x256', type: 'image/png'}]});
+                navigator.mediaSession.metadata = new MediaMetadata({title: 'T\\u00e9st song', artist: 'Glint', artwork: [{src: location.origin + '/cover.png', sizes: '300x300', type: 'image/png'}]});
                 a.play().catch(e => document.title = 'play failed ' + e);
                 </script>""");
+        // Served over http, because browsers only pass on covers from real web addresses.
+        var image = new java.awt.image.BufferedImage(300, 300, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < 90000; i++) image.setRGB(i % 300, i / 300, i * 37);
+        ImageIO.write(image, "png", dir.resolve("cover.png").toFile());
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", e -> {
+            boolean cover = e.getRequestURI().getPath().endsWith(".png");
+            byte[] data = Files.readAllBytes(cover ? dir.resolve("cover.png") : page);
+            e.getResponseHeaders().add("Content-Type", cover ? "image/png" : "text/html; charset=utf-8");
+            e.sendResponseHeaders(200, data.length);
+            e.getResponseBody().write(data);
+            e.close();
+        });
+        server.start();
         VideoWindow w = new VideoWindow();
-        w.open(page.toUri().toString(), dir.resolve("profile"));
+        w.open("http://127.0.0.1:" + server.getAddress().getPort() + "/", dir.resolve("profile"));
         for (int i = 0; i < 6; i++) {
             w.place(100, 80, 420, 640);
             Thread.sleep(500);
@@ -52,7 +65,8 @@ public final class WindowsCheck {
         MediaBridge bridge = new MediaBridge();
         bridge.start(dir, "any");
         for (int i = 0; i < 60 && bridge.song == null && bridge.error == null; i++) Thread.sleep(500);
-        Thread.sleep(3000);
+        for (int i = 0; i < 20 && bridge.cover.length == 0; i++) Thread.sleep(500);
+        check(bridge.song != null && bridge.song.title().equals("T\u00e9st song"), "song title");
         System.out.println("[win] song " + bridge.song + ", cover bytes " + bridge.cover.length + ", error " + bridge.error);
         if (bridge.song != null) {
             boolean before = bridge.song.playing();

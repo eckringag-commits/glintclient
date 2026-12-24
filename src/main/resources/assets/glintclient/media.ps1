@@ -69,7 +69,7 @@ while ($true) {
             $song = "$($p.Title)|$($p.Artist)"
             if ($song -ne $lastSong) {
                 $lastSong = $song
-                $artTries = 6
+                $artTries = 25
                 $data.art = ''
             }
             # The cover sometimes arrives a little later than the title.
