@@ -1,83 +1,116 @@
 package nl.glintclient;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Properties;
+import java.nio.file.StandardCopyOption;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Instellingen, bewaard in config/glintclient.properties. */
+/** Everything is stored in config/glintclient/. */
 public final class Config {
-    public static final String[] GLINTS = {"Uit", "Regenboog", "Vuur", "IJs", "Galaxy", "Goud", "Toxic"};
-    public static final String[] TRAILS = {"Uit", "Regenboog", "Vlammen", "Sterren", "Hartjes"};
-    public static final String[] HALOS = {"Uit", "Goud", "Regenboog", "Wit"};
-    public static final String[] WINGS = {"Uit", "Engel", "Demon", "Regenboog"};
-    public static final String[] HITS = {"Uit", "Crits", "Magie", "Hartjes", "Confetti"};
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    public static final String[] SWINGS = {"Uit", "Beetje", "Langzaam", "Heel langzaam"};
-
-    public static int slowSwing = 0;
-    public static int glint = 1;
-    public static int trail = 0;
-    public static int halo = 0;
-    public static int wings = 0;
-    public static int hit = 0;
-
-    public static int arrayList = 1;
-    public static int fps = 0;
-    public static int coords = 0;
-
-    private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve("glintclient.properties");
+    public static Path dir() {
+        return FabricLoader.getInstance().getConfigDir().resolve("glintclient");
     }
 
     public static void load() {
-        if (!Files.exists(file())) return;
-        Properties p = new Properties();
-        try (Reader r = Files.newBufferedReader(file())) {
-            p.load(r);
-        } catch (IOException e) {
-            return;
+        try {
+            JsonObject root = read("settings.json");
+            if (root != null) loadSettings(root);
+        } catch (RuntimeException e) {
+            warn("settings.json", e);
         }
-        glint = read(p, "glint", glint, GLINTS.length);
-        trail = read(p, "trail", trail, TRAILS.length);
-        halo = read(p, "halo", halo, HALOS.length);
-        wings = read(p, "wings", wings, WINGS.length);
-        hit = read(p, "hit", hit, HITS.length);
-        slowSwing = read(p, "slowSwing", slowSwing, SWINGS.length);
-        arrayList = read(p, "arrayList", arrayList, 2);
-        fps = read(p, "fps", fps, 2);
-        coords = read(p, "coords", coords, 2);
-        for (Module m : Module.ALL) m.key = read(p, "key." + m.name, -1, 400);
+        try {
+            JsonObject root = read("waypoints.json");
+            if (root != null) {
+                for (JsonElement e : root.getAsJsonArray("waypoints")) {
+                    Waypoints.ALL.add(GSON.fromJson(e, Waypoints.Waypoint.class));
+                }
+            }
+        } catch (RuntimeException e) {
+            warn("waypoints.json", e);
+        }
     }
 
-    private static int read(Properties p, String key, int fallback, int size) {
-        try {
-            int v = Integer.parseInt(p.getProperty(key, ""));
-            return v >= 0 && v < size ? v : fallback;
-        } catch (NumberFormatException e) {
-            return fallback;
+    private static void loadSettings(JsonObject root) {
+        for (Module m : Modules.ALL) {
+            if (!(root.get(m.name) instanceof JsonObject o)) continue;
+            try {
+                if (o.has("enabled")) m.enabled = o.get("enabled").getAsBoolean();
+                if (o.has("key")) m.key = o.get("key").getAsInt();
+                for (Setting s : m.settings) {
+                    if (o.has(s.name)) s.load(o.get(s.name));
+                }
+            } catch (RuntimeException e) {
+                warn(m.name, e);
+            }
+        }
+        if (root.get("panels") instanceof JsonArray a && a.size() == ClickGui.PANELS.length * 2) {
+            for (int i = 0; i < ClickGui.PANELS.length; i++) {
+                ClickGui.PANELS[i].x = a.get(i * 2).getAsInt();
+                ClickGui.PANELS[i].y = a.get(i * 2 + 1).getAsInt();
+            }
         }
     }
 
     public static void save() {
-        Properties p = new Properties();
-        p.setProperty("glint", Integer.toString(glint));
-        p.setProperty("trail", Integer.toString(trail));
-        p.setProperty("halo", Integer.toString(halo));
-        p.setProperty("wings", Integer.toString(wings));
-        p.setProperty("hit", Integer.toString(hit));
-        p.setProperty("slowSwing", Integer.toString(slowSwing));
-        p.setProperty("arrayList", Integer.toString(arrayList));
-        p.setProperty("fps", Integer.toString(fps));
-        p.setProperty("coords", Integer.toString(coords));
-        for (Module m : Module.ALL) p.setProperty("key." + m.name, Integer.toString(m.key));
-        try (Writer w = Files.newBufferedWriter(file())) {
-            p.store(w, "Glint Client");
-        } catch (IOException e) {
-            System.err.println("Glint Client: opslaan mislukt: " + e.getMessage());
+        JsonObject root = new JsonObject();
+        for (Module m : Modules.ALL) {
+            JsonObject o = new JsonObject();
+            o.addProperty("enabled", m.enabled);
+            o.addProperty("key", m.key);
+            for (Setting s : m.settings) {
+                JsonElement value = s.save();
+                if (value != null) o.add(s.name, value);
+            }
+            root.add(m.name, o);
         }
+        JsonArray panels = new JsonArray();
+        for (ClickGui.Panel p : ClickGui.PANELS) {
+            panels.add(p.x);
+            panels.add(p.y);
+        }
+        root.add("panels", panels);
+        write("settings.json", root);
+    }
+
+    public static void saveWaypoints() {
+        JsonObject root = new JsonObject();
+        root.add("waypoints", GSON.toJsonTree(Waypoints.ALL));
+        write("waypoints.json", root);
+    }
+
+    private static JsonObject read(String name) {
+        Path file = dir().resolve(name);
+        if (!Files.exists(file)) return null;
+        try {
+            return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        } catch (IOException e) {
+            warn(name, e);
+            return null;
+        }
+    }
+
+    private static void write(String name, JsonObject json) {
+        try {
+            Files.createDirectories(dir());
+            // Via a temporary file, so a crash cannot leave a half-written file behind.
+            Path temp = dir().resolve(name + ".tmp");
+            Files.writeString(temp, GSON.toJson(json));
+            Files.move(temp, dir().resolve(name), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            warn(name, e);
+        }
+    }
+
+    static void warn(String what, Exception e) {
+        System.err.println("[Glint Client] Problem with " + what + ": " + e);
     }
 }
