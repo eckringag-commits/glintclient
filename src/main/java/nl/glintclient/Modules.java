@@ -123,6 +123,7 @@ public final class Modules {
 
     // Media
     public static final Choice spotifyPlace = new Choice("Position", "Top Center", "Top Left", "Top Right");
+    public static final Choice spotifyStyle = new Choice("Style", "Card", "Compact");
     public static final Choice spotifySource = new Choice("Source", "App or browser", "App only");
     public static final Toggle spotifyHide = new Toggle("Hide when paused", false);
     public static final Setting.Key spotifyPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_HOME);
@@ -130,7 +131,7 @@ public final class Modules {
     public static final Setting.Key spotifyPrevious = new Setting.Key("Previous song", GLFW.GLFW_KEY_PAGE_UP);
     public static final Module SPOTIFY = new Module("Media", "Spotify", false,
             "Shows the song you play in the Spotify app or in your browser. Windows and Mac.",
-            spotifySource, spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
+            spotifyStyle, spotifySource, spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
 
     public static final Choice shortsSite = new Choice("Site", "YouTube Shorts", "TikTok");
     public static final Choice shortsPlace = new Choice("Position", "Middle Right", "Middle Left", "Top Right", "Top Left",

@@ -23,6 +23,10 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext c) {
+        if (System.getenv("GLINT_SHORTS") != null) {
+            shorts(c);
+            return;
+        }
         try {
             Files.createDirectories(Skies.folder());
             BufferedImage pano = new BufferedImage(64, 32, BufferedImage.TYPE_INT_RGB);
@@ -183,7 +187,7 @@ public final class ClientTest implements FabricClientGameTest {
                 Waypoints.target = Waypoints.ALL.get(0);
                 Modules.SPOTIFY.enabled = true;
             });
-            c.waitTicks(3);
+            c.waitTicks(40);
             c.takeScreenshot("spotify-none");
             java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
             try {
@@ -196,8 +200,15 @@ public final class ClientTest implements FabricClientGameTest {
             nl.glintclient.Spotify.BRIDGE.cover = png.toByteArray();
             nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("A very long example song title", "Example Artist",
                     true, 75, 200, System.nanoTime());
-            c.waitTicks(5);
+            c.waitTicks(40);
             c.takeScreenshot("spotify");
+            c.runOnClient(mc -> Modules.spotifyStyle.set("Compact"));
+            c.waitTicks(40);
+            c.takeScreenshot("spotify-compact");
+            nl.glintclient.Spotify.BRIDGE.cover = new byte[0];
+            c.runOnClient(mc -> Modules.spotifyStyle.set("Card"));
+            c.waitTicks(40);
+            c.takeScreenshot("spotify-nocover");
 
             // Freeing the mouse for the video, and playing on with the same key.
             c.setScreen(nl.glintclient.ShortsScreen::new);
@@ -267,6 +278,41 @@ public final class ClientTest implements FabricClientGameTest {
             });
             c.waitTicks(5);
             System.out.println("[test] everything passed");
+        }
+    }
+
+    /** Real game plus real video window, on a Mac: windowed, then fullscreen. */
+    private static void shorts(ClientGameTestContext c) {
+        c.runOnClient(mc -> Modules.SHORTS.enabled = true);
+        look(c, "game-window");
+        c.runOnClient(mc -> mc.getWindow().toggleFullScreen());
+        look(c, "game-fullscreen");
+        check(c.computeOnClient(mc -> Modules.SHORTS.enabled), "shorts switched itself off: " + nl.glintclient.Shorts.lastFailure);
+        c.runOnClient(mc -> {
+            mc.getWindow().toggleFullScreen();
+            Modules.SHORTS.enabled = false;
+        });
+        c.waitTicks(20);
+        System.out.println("[test] shorts passed");
+    }
+
+    private static void look(ClientGameTestContext c, String name) {
+        try {
+            for (int i = 0; i < 240; i++) {
+                c.waitTick();
+                Thread.sleep(50);
+            }
+            java.nio.file.Path dir = nl.glintclient.Config.dir().resolve("browser");
+            System.out.println("[test] " + name + ": enabled " + Modules.SHORTS.enabled + ", failure " + nl.glintclient.Shorts.lastFailure);
+            for (String file : new String[] {"state.txt", "commands.txt", "video-error.txt"}) {
+                java.nio.file.Path p = dir.resolve(file);
+                System.out.println("[test]   " + file + ": " + (Files.exists(p) ? Files.readString(p).strip().replace('\n', '|') : "missing"));
+            }
+            c.runOnClient(mc -> System.out.println("[test]   game " + mc.getWindow().getX() + " " + mc.getWindow().getY() + " "
+                    + mc.getWindow().getScreenWidth() + " " + mc.getWindow().getScreenHeight() + " fullscreen " + mc.getWindow().isFullscreen()));
+            new ProcessBuilder("screencapture", "-x", System.getenv("GLINT_SHORTS") + "/mac-" + name + ".png").start().waitFor();
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new RuntimeException(e);
         }
     }
 

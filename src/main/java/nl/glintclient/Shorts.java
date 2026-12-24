@@ -18,6 +18,8 @@ public final class Shorts {
     private static String openSite;
     private static int ticks;
     private static volatile String failure;
+    /** Why the last try failed; stays visible in the menu. */
+    public static String lastFailure;
     private static volatile boolean closedByUser;
     /** Last place we chose; the window is only moved when this changes, so you can also drag it yourself. */
     private static String placed = "";
@@ -25,7 +27,9 @@ public final class Shorts {
 
     public static void tick(Minecraft mc) {
         if (failure != null) {
-            Access.message("Shorts: " + failure);
+            lastFailure = "Shorts: " + failure;
+            Access.message(lastFailure);
+            System.err.println("[Glint Client] " + lastFailure);
             failure = null;
             Modules.SHORTS.enabled = false;
         }
@@ -45,6 +49,7 @@ public final class Shorts {
         }
         if (!java.util.Objects.equals(wanted, openSite)) {
             openSite = wanted;
+            if (wanted != null) lastFailure = null;
             // Otherwise a fullscreen game disappears as soon as you click the video.
             GLFW.glfwSetWindowAttrib(mc.getWindow().handle(), GLFW.GLFW_AUTO_ICONIFY,
                     wanted == null ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
@@ -90,7 +95,7 @@ public final class Shorts {
             settling = 6;
             if (MediaBridge.windows()) VideoWindow.focusGame();
         } catch (Exception | LinkageError e) {
-            failure = e.getMessage();
+            failure = e.getMessage() == null ? e.toString() : e.getMessage();
         }
     }
 

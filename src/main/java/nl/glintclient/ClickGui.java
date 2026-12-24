@@ -204,7 +204,7 @@ public final class ClickGui extends ScaledScreen {
         tabs(g, 0, px, my);
         for (int i = 0; i < PANELS.length; i++) drawPanel(g, i, px, my);
 
-        String hint = Skies.error != null && Modules.SKY.enabled ? Skies.error
+        String hint = Shorts.lastFailure != null ? Shorts.lastFailure : Skies.error != null && Modules.SKY.enabled ? Skies.error
                 : "Left click: toggle    Right click: settings    Type to search";
         Module hovered = open == null ? moduleAt(mx, my) : null;
         if (hovered != null) hint = hovered.description;

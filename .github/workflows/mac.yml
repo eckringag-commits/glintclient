@@ -1,11 +1,15 @@
 name: mac
 # Started by hand, because Macs are often busy at GitHub.
-on: workflow_dispatch
+on: [push, workflow_dispatch]
 permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel, macos-15, macos-26, macos-14]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -16,11 +20,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.2.1
+      - name: Real game with the video window
+        timeout-minutes: 9
+        run: |
+          mkdir -p build/mac
+          GLINT_SHORTS=$PWD/build/mac gradle testRealJar
       - run: gradle macCheck
-        timeout-minutes: 8
+        if: always()
+        timeout-minutes: 6
       - name: Screenshots for review
         if: always() && github.ref == 'refs/heads/dev'
         run: |
           cd build/mac && mkdir shots && cp *.png shots/ && cd shots && git init -q -b dev-mac && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Mac screenshots"
-          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dev-mac
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dev-mac:dev-mac-${{ matrix.os }}
