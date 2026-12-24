@@ -65,7 +65,7 @@ public final class WindowsCheck {
         check(w.title().contains("ArrowDown ArrowUp KeyK KeyM Space"), "keys do not arrive");
 
         MediaBridge bridge = new MediaBridge();
-        bridge.start(dir, "any");
+        bridge.start(dir, "auto");
         for (int i = 0; i < 60 && bridge.song == null && bridge.error == null; i++) Thread.sleep(500);
         for (int i = 0; i < 26 && bridge.cover.length == 0; i++) Thread.sleep(500);
         check(bridge.song != null && bridge.song.title().equals("T\u00e9st song"), "song title");

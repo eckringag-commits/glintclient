@@ -20,17 +20,32 @@ public final class MacCheck {
             b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true);
             for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + 60 * Math.sin(i / 4));
             const a = new Audio(URL.createObjectURL(new Blob([b], {type: 'audio/wav'}))); document.body.append(a);
-            navigator.mediaSession.metadata = new MediaMetadata({title: 'Test song', artist: 'Glint'});
+            navigator.mediaSession.metadata = new MediaMetadata({title: 'Test song', artist: 'Glint', artwork: [{src: location.origin + '/cover.png', sizes: '300x300', type: 'image/png'}]});
             a.play().catch(e => document.title = 'play failed ' + e);
             </script>""";
+
+    private static final byte[] COVER = cover();
+
+    private static byte[] cover() {
+        var image = new java.awt.image.BufferedImage(300, 300, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < 90000; i++) image.setRGB(i % 300, i / 300, i * 37);
+        var out = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(image, "png", out);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
 
     public static void main(String[] args) throws Exception {
         Path dir = Path.of("build", "mac").toAbsolutePath();
         Files.createDirectories(dir);
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", e -> {
-            byte[] data = PAGE.getBytes(StandardCharsets.UTF_8);
-            e.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+            boolean image = e.getRequestURI().getPath().endsWith(".png");
+            byte[] data = image ? COVER : PAGE.getBytes(StandardCharsets.UTF_8);
+            e.getResponseHeaders().add("Content-Type", image ? "image/png" : "text/html; charset=utf-8");
             e.sendResponseHeaders(200, data.length);
             e.getResponseBody().write(data);
             e.close();
@@ -50,11 +65,22 @@ public final class MacCheck {
         boolean keys = w.state().contains("ArrowDown ArrowUp KeyK KeyM Space");
         shot(dir, "test");
 
-        for (String source : new String[] {"any", "spotify"}) {
+        boolean paused = false;
+        for (String source : new String[] {"auto", "spotify"}) {
             MediaBridge bridge = new MediaBridge();
             bridge.start(dir, source);
             Thread.sleep(6000);
-            System.out.println("[mac] media " + source + ": song " + bridge.song + ", error " + bridge.error);
+            System.out.println("[mac] media " + source + ": song " + bridge.song + ", from " + bridge.from + ", cover " + bridge.cover.length + ", error " + bridge.error);
+            if (source.equals("auto")) {
+                check(bridge.song != null && bridge.song.playing(), "music from the browser");
+                bridge.command("PLAYPAUSE");
+                Thread.sleep(3500);
+                System.out.println("[mac] after pause: " + bridge.song);
+                paused = bridge.song != null && !bridge.song.playing();
+                bridge.command("PLAYPAUSE");
+                Thread.sleep(3500);
+                System.out.println("[mac] after play: " + bridge.song);
+            }
             bridge.stop();
         }
 
@@ -73,6 +99,7 @@ public final class MacCheck {
         check(!w.isOpen(), "close");
         System.out.println("[mac] errors: " + Files.readString(dir.resolve("video-error.txt")).strip());
         check(keys, "keys do not arrive");
+        check(paused, "pausing does not work");
         System.out.println("[mac] everything passed");
         System.exit(0);
     }

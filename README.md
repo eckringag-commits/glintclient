@@ -17,7 +17,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Waypoints**: labels, beams, arrows that guide you, and your last death location
 - **Fly there**: type coordinates and fly to them. In survival this works in singleplayer; on a server you need permission to fly
 - **Freecam** and **BlockESP**: in singleplayer, or in creative mode on a server
-- **Spotify**: the song from your Spotify app at the top of the screen, with keys for next, previous and pause. The mod never sees your account or password (Windows and Mac)
+- **Spotify**: the song from the Spotify app or your browser at the top of the screen, with keys for next, previous and pause. The mod never sees your account or password (Windows and Mac)
 - **Shorts**: YouTube Shorts or TikTok in a small window on top of the game, controlled with the arrow keys (Windows and Mac)
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 

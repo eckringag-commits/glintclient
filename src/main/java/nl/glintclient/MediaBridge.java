@@ -24,6 +24,9 @@ public final class MediaBridge {
 
     private Process process;
     private String coverUrl = "";
+    private Path folder;
+    /** On a Mac: whether the song comes from the Spotify app itself. */
+    public volatile String from = "";
     public volatile Song song;
     /** Image file of the cover; an empty array means there is none. Replaced as a whole on every change. */
     public volatile byte[] cover = new byte[0];
@@ -40,6 +43,7 @@ public final class MediaBridge {
     public synchronized void start(Path folder, String source) {
         if (process != null) return;
         error = null;
+        this.folder = folder;
         if (mac()) {
             try {
                 Path file = MacVideo.script(folder, "media.js");
@@ -98,6 +102,8 @@ public final class MediaBridge {
         } else {
             if (o.has("artError")) System.err.println("[Glint Client] No cover: " + o.get("artError").getAsString());
             if (o.has("art")) cover = Base64.getDecoder().decode(o.get("art").getAsString());
+            if (o.has("from")) from = o.get("from").getAsString();
+            if (!o.has("artUrl")) coverUrl = "";
             if (o.has("artUrl") && !o.get("artUrl").getAsString().equals(coverUrl)) {
                 coverUrl = o.get("artUrl").getAsString();
                 cover = download(coverUrl);
@@ -127,13 +133,10 @@ public final class MediaBridge {
     public synchronized void command(String command) {
         if (process == null) return;
         if (mac()) {
-            String action = switch (command) {
-                case "NEXT" -> "next track";
-                case "PREV" -> "previous track";
-                default -> "playpause";
-            };
             try {
-                new ProcessBuilder("/usr/bin/osascript", "-e", "tell application id \"com.spotify.client\" to " + action)
+                Path file = MacVideo.script(folder, "media-command.js");
+                new ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", file.toString(), command,
+                        from.equals("app") ? "app" : "system")
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             } catch (IOException e) {
                 System.err.println("[Glint Client] Media command failed: " + e);

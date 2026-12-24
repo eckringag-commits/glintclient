@@ -20,17 +20,19 @@ public final class Spotify {
     private static final int HEIGHT = 32;
 
     public static final MediaBridge BRIDGE = new MediaBridge();
-    private static boolean running;
+    /** The source that is being read now, or null when the module is off. */
+    private static String running;
     private static byte[] shownCover;
     private static boolean hasCover;
 
     public static void tick(Minecraft mc) {
-        if (Modules.SPOTIFY.enabled != running) {
-            running = Modules.SPOTIFY.enabled;
-            if (running) BRIDGE.start(Config.dir(), "spotify");
-            else BRIDGE.stop();
+        String wanted = !Modules.SPOTIFY.enabled ? null : Modules.spotifySource.is("App only") ? "spotify" : "auto";
+        if (!java.util.Objects.equals(wanted, running)) {
+            running = wanted;
+            BRIDGE.stop();
+            if (wanted != null) BRIDGE.start(Config.dir(), wanted);
         }
-        if (!running) return;
+        if (running == null) return;
         if (mc.screen == null) {
             if (Modules.spotifyNext.pressed()) BRIDGE.command("NEXT");
             if (Modules.spotifyPrevious.pressed()) BRIDGE.command("PREV");

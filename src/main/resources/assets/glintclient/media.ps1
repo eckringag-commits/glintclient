@@ -38,8 +38,10 @@ $line = $in.ReadLineAsync()
 while ($true) {
     $session = $null
     foreach ($s in $manager.GetSessions()) {
-        if ($Source -eq 'any' -or $s.SourceAppUserModelId -like "*$Source*") { $session = $s; break }
+        if ($Source -eq 'any' -or $s.SourceAppUserModelId -like '*spotify*') { $session = $s; break }
     }
+    # Without the Spotify app: whatever plays, such as Spotify in a browser.
+    if ($null -eq $session -and $Source -eq 'auto') { $session = $manager.GetCurrentSession() }
     while ($line.IsCompleted) {
         $command = $line.Result
         if ($null -eq $command) { exit 0 }

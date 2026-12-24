@@ -2,7 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.4.1'
+version = '1.4.2'
 group = 'nl.glintclient'
 
 // Starts a real Minecraft and tries every feature: gradle runClientGameTest
