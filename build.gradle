@@ -54,7 +54,8 @@ tasks.register('gametestJar', net.fabricmc.loom.task.RemapJarTask) {
     addNestedDependencies = false
 }
 tasks.register('testRealJar', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.from configurations.productionRuntimeMods, tasks.named('gametestJar')
+    if (System.getenv('NO_MOD')) mods.setFrom(configurations.productionRuntimeMods, tasks.named('gametestJar'))
+    else mods.from configurations.productionRuntimeMods, tasks.named('gametestJar')
     jvmArgs.add '-Dfabric.client.gametest'
     runDir = layout.projectDirectory.dir('build/run/realJar')
 }
