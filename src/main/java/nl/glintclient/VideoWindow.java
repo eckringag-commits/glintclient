@@ -24,7 +24,7 @@ public final class VideoWindow {
     private static final int WM_CLOSE = 0x0010;
     private static final int WM_KEYDOWN = 0x0100;
     private static final int WM_KEYUP = 0x0101;
-    private static final HWND TOPMOST = new HWND(Pointer.createConstant(-1));
+    private static final HWND TOPMOST = new HWND(Pointer.createConstant(-1L));
     public static final int SPACE = 0x20;
     public static final int UP = 0x26;
     public static final int DOWN = 0x28;

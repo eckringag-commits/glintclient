@@ -20,6 +20,7 @@ public final class Shorts {
     private static volatile boolean closedByUser;
     /** Last place we chose; the window is only moved when this changes, so you can also drag it yourself. */
     private static String placed = "";
+    private static int settling;
 
     public static void tick(Minecraft mc) {
         if (failure != null) {
@@ -75,6 +76,7 @@ public final class Shorts {
             w.open(site.equals("TikTok") ? "https://www.tiktok.com/foryou" : "https://www.youtube.com/shorts",
                     Config.dir().resolve("browser"));
             window = w;
+            settling = 6;
             VideoWindow.focusGame();
         } catch (Exception | LinkageError e) {
             failure = e.getMessage();
@@ -91,7 +93,8 @@ public final class Shorts {
         int[] game = VideoWindow.gameArea();
         if (game == null) return;
         String key = Arrays.toString(game) + size + side;
-        if (key.equals(placed)) return;
+        // The browser picks a place of its own while it starts, so insist for a few seconds.
+        if (key.equals(placed) && settling-- <= 0) return;
         placed = key;
         int height = (int) (game[3] * size);
         int width = Math.max(360, height * 10 / 16);

@@ -32,8 +32,11 @@ public final class WindowsCheck {
                 </script>""");
         VideoWindow w = new VideoWindow();
         w.open(page.toUri().toString(), dir.resolve("profile"));
-        w.place(100, 80, 420, 640);
-        Thread.sleep(4000);
+        for (int i = 0; i < 6; i++) {
+            w.place(100, 80, 420, 640);
+            Thread.sleep(500);
+        }
+        Thread.sleep(2000);
         System.out.println("[win] browser " + VideoWindow.browser());
         System.out.println("[win] area " + Arrays.toString(w.area()) + ", on top " + w.onTop() + ", title " + w.title());
         check(w.onTop() && Arrays.equals(w.area(), new int[] {100, 80, 420, 640}), "place");
@@ -61,8 +64,11 @@ public final class WindowsCheck {
 
         for (String[] site : new String[][] {{"youtube", "https://www.youtube.com/shorts"}, {"tiktok", "https://www.tiktok.com/foryou"}}) {
             w.open(site[1], dir.resolve("profile"));
-            w.place(100, 20, 480, 740);
-            Thread.sleep(15000);
+            for (int i = 0; i < 6; i++) {
+                w.place(100, 20, 480, 740);
+                Thread.sleep(500);
+            }
+            Thread.sleep(12000);
             System.out.println("[win] " + site[0] + " title: " + w.title());
             shot(dir, site[0] + "1");
             w.key(VideoWindow.DOWN);
