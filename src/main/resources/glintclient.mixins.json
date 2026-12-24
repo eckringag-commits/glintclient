@@ -2,6 +2,7 @@
   "required": true,
   "package": "nl.glintclient.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["SlowSwingMixin", "SkyMixin"],
+  "client": ["SlowSwingMixin", "SkyMixin", "HandMixin", "CameraMixin", "KeyboardInputMixin", "EntityMixin",
+    "MinecraftMixin", "GameRendererMixin", "ItemStackMixin", "RenderTypeAccessor"],
   "injectors": { "defaultRequire": 1 }
 }

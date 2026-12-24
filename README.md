@@ -3,16 +3,19 @@
 Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game to open the menu.
 
 - **Left click** a module: on or off
-- **Right click** a module: settings and keybind
-- **Drag** a header to move a panel, **scroll** to see more
+- **Right click** a module (or click its dots): settings and keybind
+- **Right click again, Esc or Back**: leave the settings
+- **Drag** the top to move the window
 
 ## Modules
 
-- **Glint**: 35 animated enchantment glints, with speed, brightness and custom colors
+- **Glint**: 51 animated enchantment glints with 9 effects, also on items without enchantment
 - **Sky**: 9 built-in skies, plus the OptiFine-style skies in your resource packs
-- **SlowSwing**: slower swing animation, also while mining
+- **SlowSwing**: slower swing animation when hitting and mining
 - **HitEffect**, **Trail** (25 styles), **Halo**, **Wings**
 - **Waypoints**: labels, beams, arrows that guide you, and your last death location
+- **Fly there**: type coordinates and fly to them. In survival this works in singleplayer; on a server you need permission to fly
+- **Freecam** and **BlockESP**: in singleplayer, or in creative mode on a server
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 
 Only you can see the cosmetics. The TP button uses `/tp`, so it only works where you may use that command.

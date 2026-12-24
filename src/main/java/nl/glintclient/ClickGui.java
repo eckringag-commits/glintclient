@@ -7,325 +7,433 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
-/** Left-click: on/off. Right-click: settings. Drag a header to move a panel. */
-public final class ClickGui extends Screen {
-    public static final class Panel {
-        public final String category;
-        /** -1 means: use the default place. */
-        public int x = -1;
-        public int y = -1;
-        int scroll;
-        int contentHeight;
-
-        Panel(String category) {
-            this.category = category;
-        }
+/**
+ * One small window. Left-click a module to switch it, right-click it for its settings.
+ * Back, Esc or another right-click leaves the settings.
+ */
+public final class ClickGui extends ScaledScreen {
+    /** One settings line. Options come in pairs; "second" is the right one, or null. */
+    private record Row(Setting setting, String option, String second, boolean bind, int height) {
     }
 
-    /** One line in a panel. The setting is null for the module itself and for its keybind line. */
-    private record Row(Module module, Setting setting, String option, boolean bind, int height) {
-    }
+    /** Place of the window; -1 is the middle of the screen. */
+    public static int windowX = -1;
+    public static int windowY = -1;
+    private static String category = Modules.CATEGORIES[0];
 
-    public static final Panel[] PANELS = new Panel[Modules.CATEGORIES.length];
-    public static final Set<Module> EXPANDED = new HashSet<>();
+    private static final int SIDE = 62;
+    private static final int HEADER = 24;
 
-    static {
-        for (int i = 0; i < PANELS.length; i++) PANELS[i] = new Panel(Modules.CATEGORIES[i]);
-    }
-
-    private static final int HEADER = 18;
-    private static final int TEXT = 0xFFF2F2F7;
-    private static final int DIM = 0xFF9A9AAC;
-
-    private final Map<Module, Float> hover = new HashMap<>();
-    private final long opened = System.currentTimeMillis();
-    private Module binding;
-    private Panel dragging;
+    private final Map<Object, Double> animations = new HashMap<>();
+    private Module open;
+    private long openedAt;
+    private int scroll;
+    private Setting.Slider sliding;
+    private Setting.Text typing;
+    private boolean binding;
+    private boolean dragging;
     private double dragX;
     private double dragY;
-    private Setting.Slider sliding;
-    private int slideX;
 
     public ClickGui() {
-        super(Component.literal("Glint Client"));
+        super("Glint Client");
     }
 
-    public static void resetPanels() {
-        for (Panel p : PANELS) {
-            p.x = -1;
-            p.y = -1;
-            p.scroll = 0;
-        }
+    public static void center() {
+        windowX = -1;
+        windowY = -1;
+    }
+
+    /** The module whose settings are open, or null. */
+    public Module open() {
+        return open;
+    }
+
+    public void open(Module m) {
+        open = m;
+        if (m != null) category = m.category;
+        openedAt = System.currentTimeMillis();
+        scroll = 0;
+        typing = null;
+        binding = false;
     }
 
     // ---- Layout ----
 
-    private int panelWidth() {
-        return Math.clamp((width - 8 * (PANELS.length + 1)) / PANELS.length, 80, 128);
+    private int left() {
+        int max = Math.max(0, viewWidth() - WIDTH);
+        return windowX < 0 ? max / 2 : Math.min(windowX, max);
     }
 
-    private int panelX(Panel p) {
-        int w = panelWidth();
-        if (p.x >= 0) return Math.clamp(p.x, 0, Math.max(0, width - w));
-        int index = List.of(PANELS).indexOf(p);
-        return (width - (w + 8) * PANELS.length + 8) / 2 + index * (w + 8);
+    private int top() {
+        int max = Math.max(0, viewHeight() - HEIGHT);
+        return windowY < 0 ? max / 2 : Math.min(windowY, max);
     }
 
-    private int panelY(Panel p) {
-        return p.y >= 0 ? Math.clamp(p.y, 0, Math.max(0, height - HEADER)) : 34;
+    private static List<Module> modules() {
+        return Modules.ALL.stream().filter(m -> m.category.equals(category)).toList();
     }
 
-    private int bodyHeight(Panel p) {
-        return Math.min(p.contentHeight, Math.max(0, height - 20 - panelY(p) - HEADER));
+    private int cardX(int i) {
+        return left() + SIDE + 6 + i % 2 * 115;
     }
 
-    private List<Row> rows(Panel p) {
+    private int cardY(int i) {
+        return top() + HEADER + 6 + i / 2 * 36;
+    }
+
+    /** Middle of a module card in window pixels; used by the automatic test. */
+    public double[] centerOf(Module m) {
+        category = m.category;
+        int i = modules().indexOf(m);
+        return new double[] {(cardX(i) + 30) * pixels(), (cardY(i) + 15) * pixels()};
+    }
+
+    private List<Row> rows() {
         List<Row> rows = new ArrayList<>();
-        for (Module m : Modules.ALL) {
-            if (!m.category.equals(p.category)) continue;
-            rows.add(new Row(m, null, null, false, 17));
-            if (!EXPANDED.contains(m)) continue;
-            for (Setting s : m.settings) {
-                rows.add(new Row(m, s, null, false, switch (s) {
-                    case Setting.Slider ignored -> 21;
-                    case Setting.Choice ignored -> 25;
-                    case Setting.GlintPreview ignored -> 24;
-                    default -> 15;
-                }));
-                if (s instanceof Setting.Choice c && c.open) {
-                    for (String option : c.options()) rows.add(new Row(m, s, option, false, 12));
+        for (Setting s : open.settings) {
+            rows.add(new Row(s, null, null, false, s instanceof Setting.GlintPreview ? 26 : 17));
+            if (s instanceof Setting.Choice c && c.open) {
+                List<String> all = c.options();
+                for (int i = 0; i < all.size(); i += 2) {
+                    rows.add(new Row(s, all.get(i), i + 1 < all.size() ? all.get(i + 1) : null, false, 13));
                 }
             }
-            rows.add(new Row(m, null, null, true, 15));
         }
-        p.contentHeight = rows.stream().mapToInt(Row::height).sum() + 4;
-        p.scroll = Math.clamp(p.scroll, 0, Math.max(0, p.contentHeight - bodyHeight(p)));
+        rows.add(new Row(null, null, null, true, 17));
         return rows;
+    }
+
+    private int listTop() {
+        return top() + HEADER + 16;
+    }
+
+    private int listHeight() {
+        return HEIGHT - HEADER - 16 - 5;
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
+    private double animate(Object key, boolean on) {
+        double now = animations.getOrDefault(key, on ? 1.0 : 0.0);
+        now += ((on ? 1 : 0) - now) * 0.25;
+        animations.put(key, now);
+        return now;
+    }
+
     // ---- Drawing ----
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
-        // Panels drop into place when the menu opens.
-        double t = Math.min(1, (System.currentTimeMillis() - opened) / 220.0);
-        int slide = (int) (Math.pow(1 - t, 3) * -30);
+    protected void draw(GuiGraphics g, int mx, int my, float delta) {
+        int x = left();
+        int y = top();
+        window(g, x, y, WIDTH, HEIGHT);
 
-        g.drawCenteredString(font, "\u00a7lGLINT CLIENT", width / 2, 12 + slide, 0xFF000000 | Colors.theme(0));
-        Module hovered = null;
-        for (Panel p : PANELS) {
-            Module m = drawPanel(g, p, slide, mouseX, mouseY);
-            if (m != null) hovered = m;
+        // Sidebar
+        Draw.rounded(g, x + 1, y + 1, SIDE - 1, HEIGHT - 2, 5, 0xFF17171F);
+        g.drawString(font, "\u00a7lGLINT", x + 9, y + 9, 0xFF000000 | Colors.theme(0));
+        g.fill(x + 9, y + 20, x + SIDE - 9, y + 21, Colors.alpha(Colors.theme(0.5), 0.6));
+        for (int i = 0; i < Modules.CATEGORIES.length; i++) {
+            String c = Modules.CATEGORIES[i];
+            int cy = y + 30 + i * 18;
+            double a = animate(c, c.equals(category));
+            boolean over = inside(mx, my, x + 4, cy, SIDE - 8, 15);
+            if (a > 0.02) Draw.rounded(g, x + 4, cy, SIDE - 8, 15, 4, Colors.alpha(Colors.theme(0.2), a * 0.35));
+            else if (over) Draw.rounded(g, x + 4, cy, SIDE - 8, 15, 4, 0x18FFFFFF);
+            int bar = (int) Math.round(9 * a);
+            if (bar > 0) g.fill(x + 5, cy + 7 - bar / 2, x + 7, cy + 7 - bar / 2 + bar, 0xFF000000 | Colors.theme(0));
+            g.drawString(font, c, x + 10 + (int) (a * 2), cy + 4, c.equals(category) ? TEXT : over ? 0xFFC8C8D4 : DIM);
         }
-        String hint = binding != null ? "Press a key for " + binding.name + " (Delete clears it, Esc cancels)"
-                : Skies.error != null && Modules.SKY.enabled ? Skies.error
-                : "Left click: on/off   Right click: settings   Scroll: move list   Drag header: move panel";
-        g.drawCenteredString(font, hint, width / 2, height - 13, 0xFFB8B8C8);
-        if (hovered != null) {
-            List<FormattedCharSequence> lines = font.split(Component.literal(hovered.description), 170);
-            g.setTooltipForNextFrame(lines, mouseX, mouseY);
+        g.drawString(font, "v" + "1.2.0", x + 9, y + HEIGHT - 14, 0xFF50505E);
+
+        if (open == null) drawCards(g, x, y, mx, my);
+        else drawSettings(g, x, y, mx, my);
+    }
+
+    private void drawCards(GuiGraphics g, int x, int y, int mx, int my) {
+        g.drawString(font, "\u00a7l" + category, x + SIDE + 8, y + 9, TEXT);
+        List<Module> modules = modules();
+        Module hovered = null;
+        for (int i = 0; i < modules.size(); i++) {
+            Module m = modules.get(i);
+            int cx = cardX(i);
+            int cy = cardY(i);
+            boolean over = inside(mx, my, cx, cy, 111, 32);
+            if (over) hovered = m;
+            double a = animate(m, m.enabled);
+            Draw.rounded(g, cx, cy, 111, 32, 5, Colors.alpha(Colors.theme(0.15 * i), 0.15 + a * 0.75));
+            Draw.rounded(g, cx + 1, cy + 1, 109, 30, 4, 0xFF000000 | Colors.lerp(over ? 0x262632 : 0x1B1B25, Colors.theme(0.15 * i), a * 0.22));
+            g.drawString(font, m.name, cx + 7, cy + 6, m.enabled ? TEXT : 0xFFC0C0CE);
+            String info = m.enabled ? "On" : "Off";
+            for (Setting s : m.settings) {
+                if (m.enabled && s instanceof Setting.Choice c && c.name.equals("Style")) info = c.get();
+            }
+            g.drawString(font, fit(info, 72), cx + 7, cy + 18, DIM);
+            toggle(g, cx + 88, cy + 5, a);
+            // Three dots: there are settings here.
+            boolean gear = inside(mx, my, cx + 86, cy + 17, 24, 14);
+            for (int d = 0; d < 3; d++) g.fill(cx + 92 + d * 4, cy + 22, cx + 94 + d * 4, cy + 24, gear ? TEXT : DIM);
+        }
+        String hint = Skies.error != null && Modules.SKY.enabled ? Skies.error
+                : hovered != null ? hovered.description : "Left click: on/off.  Right click or dots: settings.";
+        int line = y + HEIGHT - 26;
+        for (var part : font.split(net.minecraft.network.chat.Component.literal(hint), WIDTH - SIDE - 16)) {
+            if (line > y + HEIGHT - 10) break;
+            g.drawString(font, part, x + SIDE + 8, line, 0xFF77778A);
+            line += 10;
         }
     }
 
-    private Module drawPanel(GuiGraphics g, Panel p, int slide, int mouseX, int mouseY) {
-        List<Row> rows = rows(p);
-        int x = panelX(p);
-        int y = panelY(p) + slide;
-        int w = panelWidth();
-        int body = bodyHeight(p);
+    private void toggle(GuiGraphics g, int x, int y, double a) {
+        Draw.rounded(g, x, y, 17, 9, 4, 0xFF000000 | Colors.lerp(0x3A3A46, Colors.theme(0), a));
+        Draw.rounded(g, x + 1 + (int) Math.round(a * 8), y + 1, 7, 7, 3, 0xFFFFFFFF);
+    }
 
-        // Soft shadow, then header and body.
-        Draw.rounded(g, x - 2, y - 1, w + 4, HEADER + body + 4, 6, 0x38000000);
-        Draw.themeBar(g, x, y, w, HEADER, 5, false);
-        g.drawCenteredString(font, "\u00a7l" + p.category, x + w / 2, y + 5, 0xFFFFFFFF);
-        Draw.rounded(g, x, y + HEADER, w, body, 5, 0xE614141C, false, true);
+    private void drawSettings(GuiGraphics g, int x, int y, int mx, int my) {
+        int cx = x + SIDE + 6;
+        int w = WIDTH - SIDE - 12;
+        boolean back = inside(mx, my, cx, y + 5, 44, 15);
+        Draw.rounded(g, cx, y + 5, 44, 15, 4, 0xFF000000 | Colors.lerp(Colors.theme(0), 0, back ? 0.1 : 0.4));
+        g.drawString(font, "< Back", cx + 6, y + 9, TEXT);
+        g.drawString(font, "\u00a7l" + open.name, cx + 52, y + 9, TEXT);
+        toggle(g, cx + w - 19, y + 8, animate(open, open.enabled));
+        g.drawString(font, "Right click or Esc: go back", cx + 2, y + HEADER + 3, 0xFF66667A);
 
-        Module hovered = null;
-        int top = y + HEADER;
-        g.enableScissor(x, top, x + w, top + body);
-        int ry = top + 2 - p.scroll;
+        List<Row> rows = rows();
+        int top = listTop();
+        int visible = listHeight();
+        int total = rows.stream().mapToInt(Row::height).sum();
+        scroll = Math.clamp(scroll, 0, Math.max(0, total - visible));
+        // The settings slide in from the right.
+        double t = Math.min(1, (System.currentTimeMillis() - openedAt) / 180.0);
+        int slide = (int) (Math.pow(1 - t, 3) * 40);
+        g.enableScissor(cx, top, cx + w, top + visible);
+        int ry = top - scroll;
         for (Row row : rows) {
-            boolean over = inside(mouseX, mouseY, x, Math.max(ry, top), w, row.height)
-                    && mouseY < top + body && inside(mouseX, mouseY, x, ry, w, row.height);
-            if (ry + row.height > top && ry < top + body) drawRow(g, row, x, ry, w, over, mouseX);
-            if (over && row.setting == null && !row.bind) hovered = row.module;
+            if (ry + row.height > top && ry < top + visible) {
+                boolean over = my >= top && my < top + visible && inside(mx, my, cx, ry, w - 4, row.height);
+                drawRow(g, row, cx + slide, ry, w - 4, over, mx);
+            }
             ry += row.height;
         }
         g.disableScissor();
-        if (p.contentHeight > body && body > 0) {
-            int bar = Math.max(10, body * body / p.contentHeight);
-            int at = top + (body - bar) * p.scroll / Math.max(1, p.contentHeight - body);
-            g.fill(x + w - 2, at, x + w - 1, at + bar, 0x90FFFFFF);
+        if (total > visible) {
+            int bar = Math.max(12, visible * visible / total);
+            int at = top + (visible - bar) * scroll / (total - visible);
+            Draw.rounded(g, cx + w - 2, at, 2, bar, 1, 0xFF000000 | Colors.theme(0.5));
         }
-        return hovered;
     }
 
     private String fit(String text, int space) {
         return font.width(text) <= space ? text : font.plainSubstrByWidth(text, space - 6) + "..";
     }
 
-    private void drawRow(GuiGraphics g, Row row, int x, int y, int w, boolean over, int mouseX) {
-        Module m = row.module;
-        if (row.setting == null && !row.bind) {
-            float h = hover.merge(m, over ? 0.25f : -0.12f, (a, b) -> Math.clamp(a + b, 0f, 1f));
-            h = Math.clamp(h, 0f, 1f);
-            if (m.enabled) Draw.themeBar(g, x + 3, y + 1, w - 6, 15, 3, true);
-            else if (h > 0) Draw.rounded(g, x + 3, y + 1, w - 6, 15, 3, Colors.alpha(0xFFFFFF, h * 0.12));
-            g.drawString(font, m.name, x + 8 + (int) (h * 3), y + 5, m.enabled ? 0xFFFFFFFF : DIM);
-            g.drawString(font, EXPANDED.contains(m) ? "-" : "+", x + w - 13, y + 5, m.enabled ? 0xFFFFFFFF : DIM);
-            return;
-        }
-        // Settings are a little darker, with a colored line on the left.
-        g.fill(x + 3, y, x + w - 3, y + row.height, over ? 0x60303044 : 0x60000000);
-        g.fill(x + 3, y, x + 4, y + row.height, 0xFF000000 | Colors.theme(y / 200.0));
-        int left = x + 8;
-        int right = x + w - 7;
-        if (row.bind) {
-            String key = binding == m ? "..." : m.key == -1 ? "None"
-                    : InputConstants.Type.KEYSYM.getOrCreate(m.key).getDisplayName().getString();
-            g.drawString(font, "Keybind", left, y + 4, DIM);
-            key = fit(key, right - left - 48);
-            g.drawString(font, key, right - font.width(key), y + 4, TEXT);
-            return;
-        }
+    /** The controls sit on the right, from this offset on. */
+    private static final int CONTROL = 104;
+
+    private void drawRow(GuiGraphics g, Row row, int x, int y, int w, boolean over, int mx) {
+        int control = x + CONTROL;
+        int right = x + w - 4;
         if (row.option != null) {
-            boolean chosen = ((Setting.Choice) row.setting).is(row.option);
-            g.drawString(font, fit(row.option, right - left - 6), left + 5, y + 2,
-                    chosen ? 0xFF000000 | Colors.theme(0) : over ? TEXT : DIM);
+            Setting.Choice choice = (Setting.Choice) row.setting;
+            for (int i = 0; i < 2; i++) {
+                String option = i == 0 ? row.option : row.second;
+                if (option == null) continue;
+                int ox = x + 4 + i * (w / 2);
+                boolean hover = over && mx >= x + i * (w / 2) && mx < x + (i + 1) * (w / 2);
+                boolean chosen = choice.is(option);
+                if (chosen || hover) {
+                    Draw.rounded(g, ox, y, w / 2 - 4, 12, 3, chosen ? Colors.alpha(Colors.theme(0), 0.55) : 0x22FFFFFF);
+                }
+                g.drawString(font, fit(option, w / 2 - 14), ox + 5, y + 2, chosen || hover ? TEXT : DIM);
+            }
+            return;
+        }
+        if (over) Draw.rounded(g, x, y, w, row.height - 1, 3, 0x10FFFFFF);
+        String name = row.bind ? "Keybind" : row.setting.name;
+        if (!(row.setting instanceof Setting.Action)) g.drawString(font, fit(name, CONTROL - 8), x + 4, y + 4, 0xFFD0D0DC);
+        if (row.bind) {
+            String key = binding ? "Press a key..." : open.key == -1 ? "None"
+                    : InputConstants.Type.KEYSYM.getOrCreate(open.key).getDisplayName().getString();
+            box(g, control, y, right - control, fit(key, right - control - 8), binding);
             return;
         }
         switch (row.setting) {
-            case Setting.Toggle toggle -> {
-                g.drawString(font, fit(toggle.name, right - left - 20), left, y + 4, TEXT);
-                Draw.rounded(g, right - 16, y + 3, 16, 9, 4,
-                        toggle.on ? 0xFF000000 | Colors.theme(0) : 0xFF44444F);
-                Draw.rounded(g, toggle.on ? right - 8 : right - 15, y + 4, 7, 7, 3, 0xFFFFFFFF);
-            }
+            case Setting.Toggle toggle -> toggle(g, right - 17, y + 4, animate(toggle, toggle.on));
             case Setting.Slider slider -> {
-                String value = slider.text();
-                g.drawString(font, fit(slider.name, right - left - font.width(value) - 4), left, y + 3, TEXT);
-                g.drawString(font, value, right - font.width(value), y + 3, DIM);
-                int length = right - left;
-                int filled = (int) (length * slider.fraction());
-                g.fill(left, y + 15, right, y + 17, 0xFF33333F);
-                g.fill(left, y + 15, left + filled, y + 17, 0xFF000000 | Colors.theme(0));
-                Draw.rounded(g, left + filled - 2, y + 13, 5, 6, 2, 0xFFFFFFFF);
+                int end = right - 40;
+                int filled = (int) ((end - control) * slider.fraction());
+                Draw.rounded(g, control, y + 7, end - control, 3, 1, 0xFF30303C);
+                if (filled > 2) Draw.rounded(g, control, y + 7, filled, 3, 1, 0xFF000000 | Colors.theme(0));
+                Draw.rounded(g, control + filled - 3, y + 5, 7, 7, 3, 0xFFFFFFFF);
+                g.drawString(font, slider.text(), right - font.width(slider.text()), y + 4, DIM);
             }
             case Setting.Choice choice -> {
-                g.drawString(font, choice.name, left, y + 3, DIM);
-                Draw.rounded(g, left - 1, y + 12, right - left + 2, 12, 3, 0xFF26262F);
-                g.drawString(font, "<", left + 3, y + 14, over && mouseX < left + 12 ? TEXT : DIM);
-                g.drawString(font, ">", right - 7, y + 14, over && mouseX >= right - 12 ? TEXT : DIM);
-                g.drawCenteredString(font, fit(choice.get(), right - left - 24), (left + right) / 2, y + 14, TEXT);
+                box(g, control, y, right - control, fit(choice.get(), right - control - 26), choice.open);
+                g.drawString(font, "<", control + 4, y + 4, over && mx < control + 13 && mx >= control ? TEXT : DIM);
+                g.drawString(font, ">", right - 9, y + 4, over && mx >= right - 13 ? TEXT : DIM);
+            }
+            case Setting.Text text -> {
+                boolean active = typing == text;
+                String value = text.get();
+                while (font.width(value) > right - control - 12) value = value.substring(1);
+                if (active && System.currentTimeMillis() / 500 % 2 == 0) value += "_";
+                Draw.rounded(g, control, y + 1, right - control, 14, 3, active ? 0xFF000000 | Colors.theme(0) : 0xFF30303C);
+                Draw.rounded(g, control + 1, y + 2, right - control - 2, 12, 2, 0xFF14141B);
+                g.drawString(font, value.isEmpty() && !active ? "click to type" : value, control + 5, y + 4,
+                        value.isEmpty() ? 0xFF55556A : TEXT);
             }
             case Setting.Action action -> {
-                Draw.rounded(g, left - 1, y + 1, right - left + 2, 13, 3, over ? 0xFF3C3C4A : 0xFF2A2A35);
-                g.drawCenteredString(font, fit(action.name, right - left - 4), (left + right) / 2, y + 4, TEXT);
+                Draw.rounded(g, x + 4, y + 1, w - 8, 14, 4,
+                        0xFF000000 | Colors.lerp(Colors.theme(0), 0x101017, over ? 0.35 : 0.65));
+                g.drawCenteredString(font, action.name, x + w / 2, y + 4, TEXT);
             }
             case Setting.GlintPreview ignored -> {
-                g.fill(left - 1, y + 2, right + 1, y + 22, 0xFF000000);
+                g.fill(control, y + 2, right, y + 24, 0xFF000000);
                 if (GlintTexture.active()) {
-                    float v = 20f / (right - left);
-                    g.blit(GlintTexture.ITEM, left, y + 3, right, y + 21, 0, 1, 0, v);
+                    g.blit(GlintTexture.ITEM, control, y + 2, right, y + 24, 0, 1, 0, 22f / (right - control));
                 }
             }
             default -> {
             }
         }
+    }
+
+    private void box(GuiGraphics g, int x, int y, int w, String text, boolean active) {
+        Draw.rounded(g, x, y + 1, w, 14, 4, active ? Colors.alpha(Colors.theme(0), 0.6) : 0xFF262631);
+        g.drawCenteredString(font, text, x + w / 2, y + 4, TEXT);
     }
 
     // ---- Input ----
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x();
-        double my = event.y();
-        binding = null;
-        // The last panel is drawn on top, so it gets the click first.
-        for (int i = PANELS.length - 1; i >= 0; i--) {
-            Panel p = PANELS[i];
-            int x = panelX(p);
-            int y = panelY(p);
-            int w = panelWidth();
-            if (inside(mx, my, x, y, w, HEADER)) {
-                dragging = p;
-                dragX = mx - x;
-                dragY = my - y;
-                return true;
-            }
-            List<Row> rows = rows(p);
-            if (!inside(mx, my, x, y + HEADER, w, bodyHeight(p))) continue;
-            int ry = y + HEADER + 2 - p.scroll;
-            for (Row row : rows) {
-                if (inside(mx, my, x, ry, w, row.height)) {
-                    click(row, mx, x, w, event.button());
-                    return true;
-                }
-                ry += row.height;
-            }
+    protected boolean click(double mx, double my, int button) {
+        int x = left();
+        int y = top();
+        typing = null;
+        binding = false;
+        if (open != null && (button == 1 || !inside(mx, my, x, y, WIDTH, HEIGHT))) {
+            open(null);
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        for (int i = 0; i < Modules.CATEGORIES.length; i++) {
+            if (inside(mx, my, x + 4, y + 30 + i * 18, SIDE - 8, 16)) {
+                open(null);
+                category = Modules.CATEGORIES[i];
+                return true;
+            }
+        }
+        if (open == null) {
+            List<Module> modules = modules();
+            for (int i = 0; i < modules.size(); i++) {
+                if (!inside(mx, my, cardX(i), cardY(i), 111, 32)) continue;
+                Module m = modules.get(i);
+                boolean dots = inside(mx, my, cardX(i) + 86, cardY(i) + 17, 25, 15);
+                if (button == 0 && !dots) m.enabled = !m.enabled;
+                else open(m);
+                return true;
+            }
+        } else if (clickSettings(mx, my, x, y)) {
+            return true;
+        }
+        if (button == 0 && inside(mx, my, x, y, WIDTH, HEADER)) {
+            dragging = true;
+            dragX = mx - x;
+            dragY = my - y;
+            return true;
+        }
+        return inside(mx, my, x, y, WIDTH, HEIGHT);
     }
 
-    private void click(Row row, double mx, int x, int w, int button) {
-        Module m = row.module;
-        if (row.bind || row.setting == null && button == 2) {
-            binding = m;
+    private boolean clickSettings(double mx, double my, int x, int y) {
+        int cx = x + SIDE + 6;
+        int w = WIDTH - SIDE - 12;
+        if (inside(mx, my, cx, y + 4, 46, 17)) {
+            open(null);
+            return true;
+        }
+        if (inside(mx, my, cx + w - 22, y + 4, 24, 17)) {
+            open.enabled = !open.enabled;
+            return true;
+        }
+        if (!inside(mx, my, cx, listTop(), w, listHeight())) return false;
+        int ry = listTop() - scroll;
+        for (Row row : rows()) {
+            if (inside(mx, my, cx, ry, w - 4, row.height)) {
+                clickRow(row, mx, cx, w - 4);
+                return true;
+            }
+            ry += row.height;
+        }
+        return true;
+    }
+
+    private void clickRow(Row row, double mx, int x, int w) {
+        int control = x + CONTROL;
+        int right = x + w - 4;
+        if (row.bind) {
+            binding = true;
             return;
         }
-        if (row.setting == null) {
-            if (button == 0) m.enabled = !m.enabled;
-            else if (!EXPANDED.remove(m)) EXPANDED.add(m);
-            return;
-        }
-        int left = x + 8;
-        int right = x + w - 7;
+        boolean changed = true;
         switch (row.setting) {
             case Setting.Toggle toggle -> toggle.on = !toggle.on;
             case Setting.Slider slider -> {
+                if (mx < control - 5) return;
                 sliding = slider;
-                slideX = left;
-                slider.set(slider.min + (mx - left) / (right - left) * (slider.max - slider.min));
+                slide(mx);
             }
             case Setting.Choice choice -> {
-                if (row.option != null) choice.set(row.option);
-                else if (mx < left + 12) choice.cycle(-1);
-                else if (mx >= right - 12) choice.cycle(1);
-                else choice.open = !choice.open;
+                if (row.option != null) {
+                    String option = mx < x + w / 2.0 ? row.option : row.second;
+                    if (option != null) choice.set(option);
+                } else if (mx >= control && mx < control + 13) {
+                    choice.cycle(-1);
+                } else if (mx >= right - 13) {
+                    choice.cycle(1);
+                } else {
+                    choice.open = !choice.open;
+                    changed = false;
+                }
             }
-            case Setting.Action action -> action.run.run();
-            default -> {
+            case Setting.Text text -> typing = text;
+            case Setting.Action action -> {
+                changed = false;
+                action.run.run();
             }
+            default -> changed = false;
         }
+        // Changing something means you want to see it. Freecam would move your view at once, so not that one.
+        if (changed && open != null && open != Modules.FREECAM) open.enabled = true;
+    }
+
+    private void slide(double mx) {
+        int control = left() + SIDE + 6 + CONTROL;
+        int end = left() + WIDTH - 6 - 4 - 4 - 40;
+        sliding.set(sliding.min + (mx - control) / (end - control) * (sliding.max - sliding.min));
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (dragging != null) {
-            dragging.x = Math.clamp((int) (event.x() - dragX), 0, Math.max(0, width - panelWidth()));
-            dragging.y = Math.clamp((int) (event.y() - dragY), 0, Math.max(0, height - HEADER));
+        double mx = event.x() / scale();
+        double my = event.y() / scale();
+        if (sliding != null) {
+            slide(mx);
             return true;
         }
-        if (sliding != null) {
-            sliding.set(sliding.min + (event.x() - slideX) / (panelWidth() - 15) * (sliding.max - sliding.min));
+        if (dragging) {
+            windowX = Math.clamp((int) (mx - dragX), 0, Math.max(0, viewWidth() - WIDTH));
+            windowY = Math.clamp((int) (my - dragY), 0, Math.max(0, viewHeight() - HEIGHT));
             return true;
         }
         return super.mouseDragged(event, dx, dy);
@@ -333,37 +441,47 @@ public final class ClickGui extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        dragging = null;
+        dragging = false;
         sliding = null;
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-        for (int i = PANELS.length - 1; i >= 0; i--) {
-            Panel p = PANELS[i];
-            if (inside(mx, my, panelX(p), panelY(p), panelWidth(), HEADER + bodyHeight(p))) {
-                p.scroll -= (int) (vertical * 18);
-                rows(p);
-                return true;
-            }
-        }
-        return super.mouseScrolled(mx, my, horizontal, vertical);
+        scroll -= (int) (vertical * 20);
+        return true;
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (typing == null) return super.charTyped(event);
+        if (event.isAllowedChatCharacter()) typing.set(typing.get() + event.codepointAsString());
+        return true;
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (binding != null) {
-            int key = event.key();
-            if (key == GLFW.GLFW_KEY_DELETE) binding.key = -1;
-            else if (key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_RIGHT_SHIFT && key != -1) binding.key = key;
-            // Otherwise the module toggles as soon as the menu closes.
-            binding.wasDown = true;
-            binding = null;
+        int key = event.key();
+        if (typing != null) {
+            String v = typing.get();
+            if (key == GLFW.GLFW_KEY_BACKSPACE && !v.isEmpty()) typing.set(v.substring(0, v.length() - 1));
+            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_ESCAPE) typing = null;
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+        if (binding) {
+            if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) open.key = -1;
+            else if (key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_RIGHT_SHIFT && key != -1) open.key = key;
+            // Otherwise the module toggles as soon as the menu closes.
+            open.wasDown = true;
+            binding = false;
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
             onClose();
+            return true;
+        }
+        if (open != null && (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE)) {
+            open(null);
             return true;
         }
         return super.keyPressed(event);
@@ -389,10 +507,5 @@ public final class ClickGui extends Screen {
     public void removed() {
         Config.save();
         super.removed();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }

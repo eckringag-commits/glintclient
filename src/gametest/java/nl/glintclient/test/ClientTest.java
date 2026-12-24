@@ -7,7 +7,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.world.phys.Vec3;
+import nl.glintclient.BlockEsp;
 import nl.glintclient.ClickGui;
+import nl.glintclient.FlyTo;
 import nl.glintclient.GlintTexture;
 import nl.glintclient.Module;
 import nl.glintclient.Modules;
@@ -72,7 +75,7 @@ public final class ClientTest implements FabricClientGameTest {
                 Modules.skyStyle.set("Galaxy");
                 mc.player.setXRot(10);
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                for (Module m : Modules.ALL) m.enabled = true;
+                for (Module m : Modules.ALL) m.enabled = !m.category.equals("World") || m == Modules.WAYPOINTS;
             });
 
             c.getInput().holdKey(o -> o.keyUp);
@@ -85,50 +88,163 @@ public final class ClientTest implements FabricClientGameTest {
             }
             c.getInput().releaseKey(o -> o.keyUp);
 
-            // Slow swing while mining: look down at the ground and hold attack.
+            // Slow swing: hold attack on the ground, then click fast in the air.
+            world.getServer().runCommand("gamemode survival @a");
             c.runOnClient(mc -> {
+                for (Module m : Modules.ALL) m.enabled = m == Modules.SLOW_SWING || m == Modules.GLINT;
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.player.setXRot(90);
                 Modules.swingSlowness.set(5);
             });
-            world.getServer().runCommand("gamemode survival @a");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:stick");
             c.waitTicks(10);
             c.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-            int swings = 0;
-            float previous = 0;
-            float highest = 0;
-            for (int i = 0; i < 65; i++) {
-                c.waitTick();
-                float now = c.computeOnClient(mc -> mc.player.attackAnim);
-                if (now < previous) swings++;
-                highest = Math.max(highest, now);
-                previous = now;
-            }
+            int mining = swings(c, 90, false);
             c.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-            System.out.println("[test] swings in 65 ticks: " + swings + ", highest " + highest);
-            check(swings >= 1 && swings <= 3 && highest > 0.9f, "slow swing while mining is wrong");
+            c.runOnClient(mc -> mc.player.setXRot(-60));
+            c.waitTicks(40);
+            int clicking = swings(c, 90, true);
+            c.waitTicks(40);
+            c.runOnClient(mc -> Modules.SLOW_SWING.enabled = false);
+            int normal = swings(c, 90, true);
+            System.out.println("[test] swings in 90 ticks: mining " + mining + ", clicking " + clicking + ", normal " + normal);
+            check(mining >= 2 && mining <= 3, "slow swing while mining");
+            check(clicking >= 2 && clicking <= 3, "slow swing while clicking");
+            check(normal > 8, "normal swing");
 
-            // The menu, opened with the real key.
+            // Glint effects, and a glint on an item without enchantment.
+            c.runOnClient(mc -> {
+                Modules.glintAll.on = true;
+                Modules.glintStyle.set("Magma Cracks");
+            });
+            for (String effect : Modules.glintEffect.options()) {
+                c.runOnClient(mc -> Modules.glintEffect.set(effect));
+                c.waitTicks(3);
+            }
+            c.runOnClient(mc -> check(mc.player.getMainHandItem().hasFoil(), "glint on all items"));
+            c.runOnClient(mc -> Modules.glintEffect.set("None"));
+
+            // Block ESP: blocks under the ground.
+            c.runOnClient(mc -> {
+                mc.player.setXRot(25);
+                mc.player.setYRot(0);
+                Modules.BLOCK_ESP.enabled = true;
+                Modules.espCustom.set("minecraft:tnt, oak log");
+            });
+            world.getServer().runCommand("execute at @p run setblock ~ ~-2 ~6 minecraft:diamond_ore");
+            world.getServer().runCommand("execute at @p run setblock ~2 ~-3 ~7 minecraft:chest");
+            world.getServer().runCommand("execute at @p run setblock ~-2 ~-2 ~8 minecraft:oak_log");
+            c.waitTicks(40);
+            int found = c.computeOnClient(mc -> BlockEsp.count());
+            System.out.println("[test] esp found " + found);
+            check(found == 3, "block esp found " + found);
+            c.takeScreenshot("esp");
+
+            // Freecam: the camera moves, the body does not.
+            Vec3 body = c.computeOnClient(mc -> mc.player.position());
+            c.runOnClient(mc -> Modules.FREECAM.enabled = true);
+            c.waitTicks(2);
+            c.getInput().holdKeyFor(o -> o.keyDown, 12);
+            c.getInput().holdKeyFor(o -> o.keyJump, 8);
+            c.waitTicks(3);
+            c.takeScreenshot("freecam");
+            double moved = c.computeOnClient(mc -> mc.gameRenderer.getMainCamera().position().distanceTo(mc.player.getEyePosition()));
+            System.out.println("[test] freecam moved " + moved);
+            check(moved > 5, "freecam moved " + moved);
+            check(c.computeOnClient(mc -> mc.player.position()).distanceTo(body) < 0.01, "body moved in freecam");
+            c.runOnClient(mc -> Modules.FREECAM.enabled = false);
+            c.waitTicks(3);
+            check(c.computeOnClient(mc -> mc.gameRenderer.getMainCamera().position().distanceTo(mc.player.getEyePosition())) < 0.1,
+                    "camera did not return");
+
+            // Fly over a wall in survival, land without damage and without keeping flight.
+            world.getServer().runCommand("execute at @p run fill ~-20 ~ ~20 ~20 ~15 ~20 minecraft:stone");
+            c.waitTicks(20);
+            Vec3 goal = body.add(0, 0, 70);
+            c.runOnClient(mc -> {
+                Modules.WAYPOINTS.enabled = true;
+                FlyTo.start(Waypoints.temporary(Math.floor(goal.x), Math.floor(goal.y), Math.floor(goal.z)));
+            });
+            c.waitTicks(40);
+            c.takeScreenshot("flying");
+            int took = c.waitFor(mc -> FlyTo.goal() == null, 800);
+            c.waitTicks(20);
+            c.runOnClient(mc -> {
+                double off = mc.player.position().distanceTo(goal);
+                System.out.println("[test] flight took " + took + " more ticks, " + off + " from goal, health "
+                        + mc.player.getHealth() + ", mayfly " + mc.player.getAbilities().mayfly);
+                check(off < 2, "missed the goal by " + off);
+                check(mc.player.getHealth() == mc.player.getMaxHealth(), "damage while flying");
+                check(!mc.player.getAbilities().mayfly, "still able to fly in survival");
+            });
+
+            // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
             c.waitForScreen(ClickGui.class);
+            c.runOnClient(mc -> {
+                for (Module m : Modules.ALL) m.enabled = m.name.hashCode() % 2 == 0 && m != Modules.FREECAM;
+            });
+            c.waitTicks(10);
+            double[] at = c.computeOnClient(mc -> ((ClickGui) mc.screen).centerOf(Modules.GLINT));
+            c.getInput().setCursorPos(at[0], at[1]);
             c.waitTicks(10);
             c.takeScreenshot("gui");
-            c.runOnClient(mc -> ClickGui.EXPANDED.addAll(Modules.ALL));
-            c.waitTicks(5);
-            c.takeScreenshot("gui-settings");
-            c.runOnClient(mc -> Modules.trailStyle.open = true);
-            c.waitTicks(5);
+            boolean before = Modules.GLINT.enabled;
+            c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            c.waitTicks(2);
+            check(Modules.GLINT.enabled != before, "left click");
+            c.runOnClient(mc -> Modules.GLINT.enabled = true);
+            c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            c.waitTicks(12);
+            check(opened(c) == Modules.GLINT, "right click opens settings");
+            c.takeScreenshot("gui-glint");
+            c.runOnClient(mc -> Modules.glintStyle.open = true);
+            c.waitTicks(3);
             c.takeScreenshot("gui-list");
+            c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            c.waitTicks(2);
+            check(opened(c) == null, "right click goes back");
+            c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            c.waitTicks(2);
+            c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            c.waitTicks(2);
+            check(opened(c) == null, "escape goes back");
+            for (Module m : new Module[] {Modules.BLOCK_ESP, Modules.WAYPOINTS}) {
+                c.runOnClient(mc -> ((ClickGui) mc.screen).open(m));
+                c.waitTicks(12);
+                c.takeScreenshot("gui-" + m.name);
+            }
+            c.runOnClient(mc -> ((ClickGui) mc.screen).open(null));
+            c.waitTicks(12);
+            c.takeScreenshot("gui-world");
             c.setScreen(WaypointScreen::new);
-            c.waitTicks(5);
+            c.waitTicks(12);
             c.takeScreenshot("waypoints");
             c.setScreen(() -> null);
             c.runOnClient(mc -> {
                 for (Module m : Modules.ALL) m.enabled = false;
             });
             c.waitTicks(5);
+            System.out.println("[test] everything passed");
         }
+    }
+
+    private static Module opened(ClientGameTestContext c) {
+        return c.computeOnClient(mc -> mc.screen instanceof ClickGui g ? g.open() : new Module("", "no menu", false, ""));
+    }
+
+    /** Counts how often the swing animation starts over. */
+    private static int swings(ClientGameTestContext c, int ticks, boolean click) {
+        int swings = 0;
+        float previous = 0;
+        for (int i = 0; i < ticks; i++) {
+            if (click && i % 3 == 0) c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            else c.waitTick();
+            float now = c.computeOnClient(mc -> mc.player.attackAnim);
+            if (now < previous) swings++;
+            previous = now;
+        }
+        return swings;
     }
 
     private static void check(boolean ok, String message) {

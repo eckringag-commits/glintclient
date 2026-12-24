@@ -16,7 +16,15 @@ fabricApi {
     }
 }
 
+configurations {
+    productionRuntimeMods {
+        transitive = false
+    }
+}
+
 dependencies {
+    productionRuntimeMods 'net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11'
+    productionRuntimeMods fabricApi.module('fabric-client-gametest-api-v1', '0.141.3+1.21.11')
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.18.1'
@@ -30,4 +38,23 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
+}
+
+// The same test, but with the jar that people download, in a normal Minecraft: gradle testRealJar
+tasks.register('gametestDevJar', Jar) {
+    from sourceSets.gametest.output
+    archiveClassifier = 'gametest-dev'
+    destinationDirectory = layout.buildDirectory.dir('testlibs')
+}
+tasks.register('gametestJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = tasks.named('gametestDevJar').flatMap { it.archiveFile }
+    classpath.from sourceSets.gametest.compileClasspath
+    archiveClassifier = 'gametest'
+    destinationDirectory = layout.buildDirectory.dir('testlibs')
+    addNestedDependencies = false
+}
+tasks.register('testRealJar', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from configurations.productionRuntimeMods, tasks.named('gametestJar')
+    jvmArgs.add '-Dfabric.client.gametest'
+    runDir = layout.projectDirectory.dir('build/run/realJar')
 }

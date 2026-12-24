@@ -1,29 +1,66 @@
 package nl.glintclient;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+import nl.glintclient.mixin.RenderTypeAccessor;
 
-/** Glowing shapes in the world: ribbons, beams and arrows. */
+/** Everything that is drawn in the world: ribbons, beams, arrows and block outlines. */
 public final class WorldRender {
+    /** Plain colored faces that ignore depth, so they show through walls. */
+    private static final RenderPipeline SEE_THROUGH = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("glintclient", "pipeline/see_through"))
+            .withVertexShader("core/position_color")
+            .withFragmentShader("core/position_color")
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+            .withBlend(BlendFunction.TRANSLUCENT)
+            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthWrite(false)
+            .withCull(false)
+            .build();
+    private static RenderType seeThrough;
+
     public static void render(WorldRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || context.consumers() == null) return;
-        boolean ribbon = Trails.hasRibbon() && !mc.player.isInvisible();
-        if (!ribbon && !Modules.WAYPOINTS.enabled) return;
-
         Camera camera = mc.gameRenderer.getMainCamera();
         float partial = camera.getPartialTickTime();
         PoseStack stack = context.matrices() == null ? new PoseStack() : context.matrices();
-        RenderType type = RenderTypes.lightning();
-        VertexConsumer out = context.consumers().getBuffer(type);
-        if (ribbon) Trails.render(stack.last(), out, camera.position(), mc.player, partial);
-        if (Modules.WAYPOINTS.enabled) Waypoints.render(stack.last(), out, camera.position(), mc.player, partial);
+
+        boolean ribbon = Trails.hasRibbon() && !mc.player.isInvisible();
+        if (ribbon || Modules.WAYPOINTS.enabled) {
+            RenderType type = RenderTypes.lightning();
+            VertexConsumer out = context.consumers().getBuffer(type);
+            if (ribbon) Trails.render(stack.last(), out, camera.position(), mc.player, partial);
+            if (Modules.WAYPOINTS.enabled) Waypoints.render(stack.last(), out, camera.position(), mc.player, partial);
+            finish(context, type);
+        }
+        if (BlockEsp.count() > 0) {
+            if (seeThrough == null) {
+                seeThrough = RenderTypeAccessor.glintclient$create("glintclient_see_through",
+                        RenderSetup.builder(SEE_THROUGH).createRenderSetup());
+            }
+            BlockEsp.render(stack.last(), context.consumers().getBuffer(seeThrough), camera.position());
+            finish(context, seeThrough);
+        }
+    }
+
+    private static void finish(WorldRenderContext context, RenderType type) {
         if (context.consumers() instanceof MultiBufferSource.BufferSource source) source.endBatch(type);
     }
 }
