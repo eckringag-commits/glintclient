@@ -57,6 +57,11 @@ public final class MacCheck {
             Runtime.getRuntime().halt(1);
         });
 
+        nl.glintclient.SoundFile.speak("You can type any sentence here", dir.resolve("spoken.aiff"));
+        short[] spoken = nl.glintclient.SoundFile.read(dir.resolve("spoken.aiff"));
+        System.out.println("[mac] spoken seconds " + spoken.length / 48000.0);
+        check(spoken.length > 24000, "speech");
+
         MacVideo w = new MacVideo();
         w.open("http://127.0.0.1:" + server.getAddress().getPort() + "/", dir);
         w.place(120, 60, 420, 640);

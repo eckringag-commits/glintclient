@@ -20,6 +20,7 @@ public final class GlintClient implements ClientModInitializer {
         Modules.FREECAM.enabled = false;
         Modules.SHORTS.enabled = false;
         Skies.scan();
+        Sounds.scan();
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("glintclient", "main"));
@@ -51,6 +52,7 @@ public final class GlintClient implements ClientModInitializer {
             Waypoints.tick(mc);
             Spotify.tick(mc);
             Shorts.tick(mc);
+            Sounds.tick(mc);
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
             Spotify.BRIDGE.stop();

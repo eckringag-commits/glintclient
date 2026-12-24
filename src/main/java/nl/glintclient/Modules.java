@@ -146,6 +146,14 @@ public final class Modules {
             "Videos on top of the game. Use the 'Free the mouse' key to click in them. Windows and Mac.",
             shortsSite, shortsPlace, shortsSize, shortsMouse, shortsNext, shortsPrevious, shortsPause, shortsMute);
 
+    public static final Slider soundVolume = new Slider("Volume for others", 0, 200, 5, 100, "%");
+    public static final Slider soundOwnVolume = new Slider("Volume for you", 0, 100, 5, 60, "%");
+    public static final Setting.Key soundStop = new Setting.Key("Stop all sounds", -1);
+    public static final Module SOUNDBOARD = new Module("Media", "Soundboard", false,
+            "Plays your own sounds, also in Simple Voice Chat. Others do not need Glint Client.",
+            new Action("Open sounds", () -> Minecraft.getInstance().setScreen(new SoundScreen())),
+            soundVolume, soundOwnVolume, soundStop);
+
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
-            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS);
+            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD);
 }

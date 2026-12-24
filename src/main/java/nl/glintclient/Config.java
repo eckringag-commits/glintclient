@@ -52,6 +52,7 @@ public final class Config {
                 warn(m.name, e);
             }
         }
+        if (root.get("soundKeys") instanceof JsonObject keys) Sounds.loadKeys(keys);
         if (root.get("windows") instanceof JsonArray a && a.size() == ClickGui.PANELS.length * 3) {
             for (int i = 0; i < ClickGui.PANELS.length; i++) {
                 ClickGui.PANELS[i].x = a.get(i * 3).getAsInt();
@@ -80,6 +81,7 @@ public final class Config {
             windows.add(p.collapsed);
         }
         root.add("windows", windows);
+        root.add("soundKeys", Sounds.saveKeys());
         write("settings.json", root);
     }
 

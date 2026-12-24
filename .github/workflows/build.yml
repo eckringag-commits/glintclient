@@ -18,7 +18,11 @@ jobs:
       - run: gradle build
       - name: Try everything in a real Minecraft
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri >/dev/null
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri pulseaudio pulseaudio-utils >/dev/null
+          # A pretend microphone, so voice chat works here.
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=fake
+          pactl set-default-sink fake && pactl set-default-source fake.monitor
           set -o pipefail
           if ! gradle testRealJar 2>&1 | tee /tmp/test.txt; then
             # On some build machines Minecraft never finishes loading a world, also without this mod.

@@ -13,7 +13,7 @@ public abstract class ScaledScreen extends Screen {
     protected static final int TEXT = 0xFFF2F2F7;
     protected static final int DIM = 0xFF9A9A9A;
     protected static final int BACKGROUND = 0xD8181818;
-    private static final String[] TABS = {"Modules", "Waypoints"};
+    private static final String[] TABS = {"Modules", "Waypoints", "Sounds"};
     private static final int TAB_WIDTH = 64;
 
     private final long opened = System.currentTimeMillis();
@@ -110,7 +110,7 @@ public abstract class ScaledScreen extends Screen {
     protected final boolean clickTab(double mx, double my, int current) {
         for (int i = 0; i < TABS.length; i++) {
             if (mx < tabX(i) || mx >= tabX(i) + TAB_WIDTH || my >= 15) continue;
-            if (i != current) minecraft.setScreen(i == 0 ? new ClickGui() : new WaypointScreen());
+            if (i != current) minecraft.setScreen(i == 0 ? new ClickGui() : i == 1 ? new WaypointScreen() : new SoundScreen());
             return true;
         }
         return false;

@@ -219,6 +219,8 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(3);
             check(c.computeOnClient(mc -> mc.screen == null && mc.mouseHandler.isMouseGrabbed()), "mouse does not go back");
 
+            sounds(c);
+
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
             c.waitForScreen(ClickGui.class);
@@ -279,6 +281,58 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(5);
             System.out.println("[test] everything passed");
         }
+    }
+
+    /** A made-up tone and one of Minecraft's own ogg files, through the real voice chat mod. */
+    private static void sounds(ClientGameTestContext c) {
+        try {
+            Files.createDirectories(nl.glintclient.Sounds.folder());
+            byte[] pcm = new byte[44100 * 2 * 2 * 2];
+            for (int i = 0; i < pcm.length / 2; i++) {
+                int v = (int) (12000 * Math.sin(i / 2 * 0.06));
+                pcm[i * 2] = (byte) v;
+                pcm[i * 2 + 1] = (byte) (v >> 8);
+            }
+            var format = new javax.sound.sampled.AudioFormat(44100, 16, 2, true, false);
+            javax.sound.sampled.AudioSystem.write(new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(pcm),
+                    format, pcm.length / 4), javax.sound.sampled.AudioFileFormat.Type.WAVE,
+                    nl.glintclient.Sounds.folder().resolve("Test tone.wav").toFile());
+            byte[] ogg = c.computeOnClient(mc -> {
+                var id = mc.getResourceManager().listResources("sounds/random", i -> i.getPath().endsWith(".ogg")).entrySet().iterator().next();
+                try (var in = id.getValue().open()) {
+                    return in.readAllBytes();
+                }
+            });
+            Files.write(nl.glintclient.Sounds.folder().resolve("Minecraft.ogg"), ogg);
+            short[] wav = nl.glintclient.SoundFile.read(nl.glintclient.Sounds.folder().resolve("Test tone.wav"));
+            short[] mc = nl.glintclient.SoundFile.read(nl.glintclient.Sounds.folder().resolve("Minecraft.ogg"));
+            System.out.println("[test] wav samples " + wav.length + ", ogg samples " + mc.length);
+            check(Math.abs(wav.length - 96000) < 10 && mc.length > 1000, "decoding");
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+        c.setScreen(nl.glintclient.SoundScreen::new);
+        c.waitTicks(20);
+        c.takeScreenshot("sounds");
+        c.setScreen(() -> null);
+        check(nl.glintclient.Sounds.names().size() == 2, "sound list " + nl.glintclient.Sounds.names());
+        check(nl.glintclient.Sounds.pluginLoaded, "voice chat did not load the plugin");
+        boolean ready = nl.glintclient.Sounds.voiceChatReady();
+        c.runOnClient(mc -> nl.glintclient.Sounds.play("Test tone"));
+        c.waitTicks(30);
+        System.out.println("[test] voice chat ready " + ready + ", loudest sample sent " + nl.glintclient.VoicePlugin.loudestSent);
+        if (System.getenv("GLINT_MICROPHONE") != null) check(nl.glintclient.VoicePlugin.loudestSent > 8000, "sound does not reach voice chat");
+        if (!ready) {
+            short[] frame = null;
+            nl.glintclient.Sounds.nextFrame(960);
+            c.runOnClient(mc -> nl.glintclient.Sounds.play("Test tone"));
+            for (int i = 0; i < 40 && frame == null; i++) {
+                c.waitTick();
+                frame = nl.glintclient.Sounds.nextFrame(960);
+            }
+            check(frame != null && frame.length == 960, "no sound for voice chat");
+        }
+        c.runOnClient(mc -> nl.glintclient.Sounds.stop());
     }
 
     /** Real game plus real video window, on a Mac: windowed, then fullscreen. */

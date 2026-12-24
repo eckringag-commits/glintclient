@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "glintclient",
-  "version": "1.4.4",
+  "version": "1.5.0",
   "name": "Glint Client",
   "description": "Custom glints, skies, trails, cosmetics, waypoints and more.",
   "environment": "client",
   "entrypoints": {
-    "client": ["nl.glintclient.GlintClient"]
+    "client": ["nl.glintclient.GlintClient"],
+    "voicechat": ["nl.glintclient.VoicePlugin"]
   },
   "mixins": ["glintclient.mixins.json"],
   "depends": {

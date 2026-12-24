@@ -2,7 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.4.4'
+version = '1.5.0'
 group = 'nl.glintclient'
 
 // Starts a real Minecraft and tries every feature: gradle runClientGameTest
@@ -16,6 +16,17 @@ fabricApi {
     }
 }
 
+repositories {
+    maven {
+        url = 'https://maven.maxhenkel.de/repository/public'
+        content { includeGroup 'de.maxhenkel.voicechat' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
 configurations {
     productionRuntimeMods {
         transitive = false
@@ -23,6 +34,8 @@ configurations {
 }
 
 dependencies {
+    compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.27'
+    productionRuntimeMods 'maven.modrinth:simple-voice-chat:fabric-1.21.11-2.6.27'
     productionRuntimeMods 'net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11'
     productionRuntimeMods fabricApi.module('fabric-client-gametest-api-v1', '0.141.3+1.21.11')
     minecraft 'com.mojang:minecraft:1.21.11'

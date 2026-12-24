@@ -19,6 +19,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Freecam** and **BlockESP**: in singleplayer, or in creative mode on a server
 - **Spotify**: the song from the Spotify app or your browser at the top of the screen, with keys for next, previous and pause. The mod never sees your account or password (Windows and Mac)
 - **Shorts**: YouTube Shorts or TikTok in a small window on top of the game, controlled with the arrow keys (Windows and Mac)
+- **Soundboard**: your own sounds on a key, also in [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat)
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 
 Only you can see the cosmetics. The TP button uses `/tp`, so it only works where you may use that command.
