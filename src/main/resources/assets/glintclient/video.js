@@ -30,7 +30,6 @@ function run(args) {
     // The page title carries the news to this script, which then presses the arrow key.
     config.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(`(() => {
         window.glintAuto = 0;
-        if (navigator.webdriver !== 'x' && location.host.includes('youtube')) setInterval(() => { const m = document.title.includes('${ENDED}') ? '${ENDED}' : ''; document.title = m + 'DBG found=' + window.glintAuto + ' ' + location.pathname.slice(-6) + ' ' + [...document.querySelectorAll('video')].map(v => v.currentTime.toFixed(1) + '/' + (v.duration || 0).toFixed(1) + (v.paused ? 'P' : '') + (v.loop ? 'L' : '') + v.currentSrc.slice(-4)).join(' ; '); }, 250);
         const last = new WeakMap();
         const wait = {until: 0};
         const over = () => {

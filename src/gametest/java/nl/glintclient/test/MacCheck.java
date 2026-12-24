@@ -71,8 +71,50 @@ public final class MacCheck {
         Thread.sleep(4000);
         System.out.println("[mac] state " + w.state().replace('\n', '|'));
         check(w.state().startsWith("120 60 420 640"), "place");
-        boolean keys = true, clicked = true, typed = true, back = true, scrolls = true;
-        for (String[] site : new String[][] {{"youtube", "https://www.youtube.com/shorts"}, {"youtube", "https://www.youtube.com/shorts"}}) {
+        for (VideoPlayer.Key key : new VideoPlayer.Key[] {VideoPlayer.Key.NEXT, VideoPlayer.Key.PREVIOUS,
+                VideoPlayer.Key.K, VideoPlayer.Key.M, VideoPlayer.Key.SPACE}) w.key(key);
+        Thread.sleep(2500);
+        System.out.println("[mac] keys " + w.state().replace('\n', '|'));
+        boolean keys = w.state().contains("ArrowDown ArrowUp KeyK KeyM Space");
+        // From here on real input, like a hand on the mouse and keyboard. One click has to be enough.
+        input("for (const t of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, t, {x: 300, y: 400}, 0)); delay(0.1); }");
+        Thread.sleep(4000);
+        System.out.println("[mac] after a real click " + w.state().replace('\n', '|'));
+        boolean clicked = w.state().contains("Click");
+        input("for (const d of [true, false]) { $.CGEventPost(0, $.CGEventCreateKeyboardEvent(null, 38, d)); delay(0.1); }");
+        Thread.sleep(4000);
+        System.out.println("[mac] after typing j " + w.state().replace('\n', '|'));
+        boolean typed = w.state().contains("KeyJ");
+        input("for (const d of [true, false]) { const e = $.CGEventCreateKeyboardEvent(null, 61, d); $.CGEventSetFlags(e, d ? 0x80040 : 0); $.CGEventPost(0, e); delay(0.1); }");
+        Thread.sleep(4000);
+        System.out.println("[mac] back to the game asked: " + w.returns());
+        boolean back = w.returns() == 1;
+        shot(dir, "test");
+
+        for (String source : new String[] {"auto", "spotify"}) {
+            MediaBridge bridge = new MediaBridge();
+            bridge.start(dir, source);
+            Thread.sleep(6000);
+            System.out.println("[mac] media " + source + ": song " + bridge.song + ", from " + bridge.from + ", cover " + bridge.cover.length + ", error " + bridge.error);
+            if (source.equals("auto")) {
+                check(bridge.song != null && bridge.song.playing(), "music from the browser");
+            }
+            bridge.stop();
+        }
+
+        boolean scrolls = true;
+        for (boolean auto : new boolean[] {true, false}) {
+            w.open("http://127.0.0.1:" + server.getAddress().getPort() + "/loop", dir);
+            w.autoScroll(auto);
+            for (int i = 0; i < 4; i++) {
+                Thread.sleep(3500);
+                System.out.println("[mac]   loop: " + w.state().replace('\n', '|'));
+            }
+            System.out.println("[mac] auto scroll " + auto + ": " + w.state().replace('\n', '|'));
+            scrolls &= w.state().contains("ArrowDown") == auto;
+        }
+
+        for (String[] site : new String[][] {{"youtube", "https://www.youtube.com/shorts"}, {"tiktok", "https://www.tiktok.com/foryou"}}) {
             w.open(site[1], dir);
             w.place(120, 30, 460, 700);
             Thread.sleep(14000);
@@ -84,11 +126,11 @@ public final class MacCheck {
             System.out.println("[mac] " + site[0] + " next " + w.state().replace('\n', '|'));
             shot(dir, site[0] + "2");
             String title = "";
-            for (int i = 0; i < 45; i++) {
+            for (int i = 0; i < 20; i++) {
                 String now = w.state().split("\n")[1];
-                if (!now.equals(title)) System.out.println("[mac] " + site[0] + " auto after " + i * 2 + "s: " + now);
+                if (!now.equals(title)) System.out.println("[mac] " + site[0] + " auto after " + i * 4 + "s: " + now);
                 title = now;
-                Thread.sleep(2000);
+                Thread.sleep(4000);
             }
         }
         w.close();
