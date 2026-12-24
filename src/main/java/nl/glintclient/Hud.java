@@ -1,41 +1,61 @@
 package nl.glintclient;
 
-import java.awt.Color;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 public final class Hud {
-    public static void render(GuiGraphics graphics, DeltaTracker delta) {
+    private record Line(String text, int color) {
+    }
+
+    public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        Font font = mc.font;
-
-        int y = 4;
-        if (Config.fps != 0) {
-            graphics.drawString(font, "FPS: " + mc.getFps(), 4, y, 0xFFFFFFFF);
-            y += 11;
+        Waypoints.renderHud(g, mc);
+        for (String position : Modules.listPosition.options()) {
+            List<Line> lines = new ArrayList<>();
+            if (Modules.FPS.enabled && Modules.fpsPosition.is(position)) {
+                lines.add(new Line("FPS \u00a7f" + mc.getFps(), Colors.theme(0)));
+            }
+            if (Modules.COORDS.enabled && Modules.coordsPosition.is(position)) {
+                lines.add(new Line(String.format(Locale.ROOT, "XYZ \u00a7f%.1f %.1f %.1f",
+                        mc.player.getX(), mc.player.getY(), mc.player.getZ()), Colors.theme(0)));
+            }
+            if (Modules.ARRAY_LIST.enabled && Modules.listPosition.is(position)) addModules(lines, mc.font);
+            draw(g, mc.font, position, lines);
         }
-        if (Config.coords != 0) {
-            String pos = String.format("XYZ: %.1f / %.1f / %.1f",
-                    mc.player.getX(), mc.player.getY(), mc.player.getZ());
-            graphics.drawString(font, pos, 4, y, 0xFFFFFFFF);
-        }
+    }
 
-        if (Config.arrayList == 0) return;
-        List<String> names = Module.ALL.stream()
-                .filter(m -> m.enabled() && !m.name.equals("ArrayList"))
+    private static void addModules(List<Line> lines, Font font) {
+        List<String> names = Modules.ALL.stream()
+                .filter(m -> m.enabled && !m.category.equals("HUD"))
                 .map(Module::label)
                 .sorted(Comparator.comparingInt((String s) -> font.width(s)).reversed())
                 .toList();
-        float time = (System.currentTimeMillis() % 4000) / 4000f;
         for (int i = 0; i < names.size(); i++) {
-            String name = names.get(i);
-            int color = 0xFF000000 | Color.HSBtoRGB(time + i * 0.06f, 0.7f, 1f);
-            graphics.drawString(font, name, graphics.guiWidth() - font.width(name) - 4, 4 + i * 11, color);
+            int color = Modules.listRainbow.on ? Colors.hsb(Colors.time() / 4 + i * 0.06, 0.6, 1) : Colors.theme(i * 0.2);
+            lines.add(new Line(names.get(i), color));
+        }
+    }
+
+    private static void draw(GuiGraphics g, Font font, String position, List<Line> lines) {
+        int height = lines.size() * 11;
+        int y = position.startsWith("Top") ? 4
+                : position.startsWith("Middle") ? (g.guiHeight() - height) / 2 : g.guiHeight() - height - 4;
+        boolean right = position.endsWith("Right");
+        for (Line line : lines) {
+            int w = font.width(line.text);
+            int x = right ? g.guiWidth() - w - 7 : 7;
+            g.fill(x - 3, y, x + w + 3, y + 11, 0x70101018);
+            int bar = right ? x + w + 3 : x - 5;
+            g.fill(bar, y, bar + 2, y + 11, 0xFF000000 | line.color);
+            g.drawString(font, line.text, x, y + 2, 0xFF000000 | line.color);
+            y += 11;
         }
     }
 }

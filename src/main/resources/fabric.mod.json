@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "glintclient",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Glint Client",
-  "description": "Custom glints en cosmetics. Alleen visueel.",
+  "description": "Custom glints, skies, trails, cosmetics and waypoints. Visual only.",
   "environment": "client",
   "entrypoints": {
     "client": ["nl.glintclient.GlintClient"]

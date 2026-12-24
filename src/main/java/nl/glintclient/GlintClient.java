@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -15,6 +16,7 @@ public final class GlintClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        Skies.scan();
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("glintclient", "main"));
@@ -25,19 +27,22 @@ public final class GlintClient implements ClientModInitializer {
             while (menuKey.consumeClick()) {
                 if (mc.screen == null) mc.setScreen(new ClickGui());
             }
-            for (Module m : Module.ALL) {
+            for (Module m : Modules.ALL) {
                 boolean down = m.key != -1 && InputConstants.isKeyDown(mc.getWindow(), m.key);
                 if (down && !m.wasDown && mc.screen == null) {
-                    m.toggle();
+                    m.enabled = !m.enabled;
                     Config.save();
                 }
                 m.wasDown = down;
             }
             GlintTexture.tick(mc);
+            Skies.tick();
             Cosmetics.tick(mc);
+            Waypoints.tick(mc);
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glintclient", "hud"), Hud::render);
+        WorldRenderEvents.END_MAIN.register(WorldRender::render);
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide()) Cosmetics.hit(level, entity);
