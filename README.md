@@ -3,9 +3,10 @@
 Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game to open the menu.
 
 - **Left click** a module: on or off
-- **Right click** a module (or click its dots): settings and keybind
-- **Right click again, Esc or Back**: leave the settings
-- **Drag** the top to move the window
+- **Right click** a module : settings and keybind
+- **Right click again, Esc or the cross**: close the settings
+- **Type** to search
+- **Drag** a title bar to move a window, **right click** it to fold it
 
 ## Modules
 

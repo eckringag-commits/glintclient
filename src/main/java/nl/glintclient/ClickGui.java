@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.CharacterEvent;
@@ -16,30 +17,52 @@ import net.minecraft.client.input.MouseButtonEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * One small window. Left-click a module to switch it, right-click it for its settings.
- * Back, Esc or another right-click leaves the settings.
+ * A window per category plus a search window. Left-click a module to switch it, right-click it for its
+ * settings, which open in a window of their own. The cross, Esc, another right-click or a click outside closes that.
  */
 public final class ClickGui extends ScaledScreen {
+    public static final class Panel {
+        final String title;
+        /** -1 means: use the default place. */
+        public int x = -1;
+        public int y = -1;
+        public boolean collapsed;
+
+        Panel(String title) {
+            this.title = title;
+        }
+    }
+
     /** One settings line. Options come in pairs; "second" is the right one, or null. */
     private record Row(Setting setting, String option, String second, boolean bind, int height) {
     }
 
-    /** Place of the window; -1 is the middle of the screen. */
-    public static int windowX = -1;
-    public static int windowY = -1;
-    private static String category = Modules.CATEGORIES[0];
+    public static final Panel[] PANELS = new Panel[Modules.CATEGORIES.length + 1];
+    private static final int SEARCH = PANELS.length - 1;
 
-    private static final int SIDE = 62;
-    private static final int HEADER = 24;
+    static {
+        for (int i = 0; i < SEARCH; i++) PANELS[i] = new Panel(Modules.CATEGORIES[i]);
+        PANELS[SEARCH] = new Panel("Search");
+    }
+
+    private static final int PANEL_WIDTH = 92;
+    private static final int TITLE = 15;
+    private static final int LINE = 13;
+    private static final int GAP = 6;
+    /** The settings window. */
+    private static final int W = 250;
+    private static final int LIST = 150;
+    /** The controls sit on the right, from this offset on. */
+    private static final int CONTROL = 108;
 
     private final Map<Object, Double> animations = new HashMap<>();
     private Module open;
-    private long openedAt;
     private int scroll;
+    private String search = "";
     private Setting.Slider sliding;
     private Setting.Text typing;
     private boolean binding;
-    private boolean dragging;
+    private Panel dragging;
     private double dragX;
     private double dragY;
 
@@ -47,9 +70,12 @@ public final class ClickGui extends ScaledScreen {
         super("Glint Client");
     }
 
-    public static void center() {
-        windowX = -1;
-        windowY = -1;
+    public static void resetPanels() {
+        for (Panel p : PANELS) {
+            p.x = -1;
+            p.y = -1;
+            p.collapsed = false;
+        }
     }
 
     /** The module whose settings are open, or null. */
@@ -59,65 +85,101 @@ public final class ClickGui extends ScaledScreen {
 
     public void open(Module m) {
         open = m;
-        if (m != null) category = m.category;
-        openedAt = System.currentTimeMillis();
         scroll = 0;
         typing = null;
         binding = false;
+        sliding = null;
     }
 
     // ---- Layout ----
 
-    private int left() {
-        int max = Math.max(0, viewWidth() - WIDTH);
-        return windowX < 0 ? max / 2 : Math.min(windowX, max);
+    private List<Module> modules(int panel) {
+        if (panel != SEARCH) {
+            return Modules.ALL.stream().filter(m -> m.category.equals(PANELS[panel].title)).toList();
+        }
+        if (search.isBlank()) return List.of();
+        String wanted = search.toLowerCase(Locale.ROOT).replace(" ", "");
+        return Modules.ALL.stream().filter(m -> m.name.toLowerCase(Locale.ROOT).contains(wanted)
+                || m.settings.stream().anyMatch(o -> o.name.toLowerCase(Locale.ROOT).replace(" ", "").contains(wanted)))
+                .toList();
     }
 
-    private int top() {
-        int max = Math.max(0, viewHeight() - HEIGHT);
-        return windowY < 0 ? max / 2 : Math.min(windowY, max);
+    /** How many windows fit next to each other. */
+    private int perLine() {
+        return Math.clamp((viewWidth() - GAP) / (PANEL_WIDTH + GAP), 1, PANELS.length);
     }
 
-    private static List<Module> modules() {
-        return Modules.ALL.stream().filter(m -> m.category.equals(category)).toList();
+    private int panelX(int i) {
+        if (PANELS[i].x >= 0) return Math.min(PANELS[i].x, Math.max(0, viewWidth() - PANEL_WIDTH));
+        return GAP + i % perLine() * (PANEL_WIDTH + GAP);
     }
 
-    private int cardX(int i) {
-        return left() + SIDE + 6 + i % 2 * 115;
+    private int panelY(int i) {
+        if (PANELS[i].y >= 0) return Math.min(PANELS[i].y, Math.max(0, viewHeight() - TITLE));
+        int y = 24;
+        // On a small screen the last windows go below the first ones.
+        if (i >= perLine()) y = panelY(i - perLine()) + panelHeight(i - perLine()) + GAP;
+        return y;
     }
 
-    private int cardY(int i) {
-        return top() + HEADER + 6 + i / 2 * 36;
+    private int listOffset(int i) {
+        return TITLE + (i == SEARCH ? 18 : 1);
     }
 
-    /** Middle of a module card in window pixels; used by the automatic test. */
+    private int panelHeight(int i) {
+        return PANELS[i].collapsed ? TITLE : listOffset(i) + modules(i).size() * LINE + 1;
+    }
+
+    /** Middle of a module line in window pixels; used by the automatic test. */
     public double[] centerOf(Module m) {
-        category = m.category;
-        int i = modules().indexOf(m);
-        return new double[] {(cardX(i) + 30) * pixels(), (cardY(i) + 15) * pixels()};
+        for (int i = 0; i < SEARCH; i++) {
+            int index = modules(i).indexOf(m);
+            if (index >= 0) {
+                return new double[] {(panelX(i) + 40) * pixels(),
+                        (panelY(i) + listOffset(i) + index * LINE + 6) * pixels()};
+            }
+        }
+        throw new IllegalArgumentException(m.name);
     }
 
     private List<Row> rows() {
         List<Row> rows = new ArrayList<>();
         for (Setting s : open.settings) {
-            rows.add(new Row(s, null, null, false, s instanceof Setting.GlintPreview ? 26 : 17));
+            rows.add(new Row(s, null, null, false, s instanceof Setting.GlintPreview ? 26 : 16));
             if (s instanceof Setting.Choice c && c.open) {
                 List<String> all = c.options();
                 for (int i = 0; i < all.size(); i += 2) {
-                    rows.add(new Row(s, all.get(i), i + 1 < all.size() ? all.get(i + 1) : null, false, 13));
+                    rows.add(new Row(s, all.get(i), i + 1 < all.size() ? all.get(i + 1) : null, false, 12));
                 }
             }
         }
-        rows.add(new Row(null, null, null, true, 17));
+        rows.add(new Row(null, null, null, true, 16));
         return rows;
     }
 
-    private int listTop() {
-        return top() + HEADER + 16;
+    private int total() {
+        return rows().stream().mapToInt(Row::height).sum();
     }
 
-    private int listHeight() {
-        return HEIGHT - HEADER - 16 - 5;
+    private int visible() {
+        return Math.min(total(), Math.min(LIST, viewHeight() - 70));
+    }
+
+    /** Title, description, settings and the line with "Active". */
+    private int windowHeight() {
+        return TITLE + 26 + visible() + 20;
+    }
+
+    private int left() {
+        return (viewWidth() - W) / 2;
+    }
+
+    private int top() {
+        return Math.max(2, (viewHeight() - windowHeight()) / 2);
+    }
+
+    private int listTop() {
+        return top() + TITLE + 26;
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
@@ -135,94 +197,93 @@ public final class ClickGui extends ScaledScreen {
 
     @Override
     protected void draw(GuiGraphics g, int mx, int my, float delta) {
+        // Nothing behind the settings window reacts to the mouse.
+        int px = open == null ? mx : -1000;
+        tabs(g, 0, px, my);
+        for (int i = 0; i < PANELS.length; i++) drawPanel(g, i, px, my);
+
+        String hint = Skies.error != null && Modules.SKY.enabled ? Skies.error
+                : "Left click: toggle    Right click: settings    Type to search";
+        Module hovered = open == null ? moduleAt(mx, my) : null;
+        if (hovered != null) hint = hovered.description;
+        g.drawCenteredString(font, fit(hint, viewWidth() - 10), viewWidth() / 2, viewHeight() - 11, 0xFFB4B4B4);
+
+        if (open != null) {
+            g.nextStratum();
+            g.fill(0, 0, viewWidth(), viewHeight(), 0x78000000);
+            drawSettings(g, mx, my);
+        }
+    }
+
+    private void drawPanel(GuiGraphics g, int i, int mx, int my) {
+        Panel p = PANELS[i];
+        int x = panelX(i);
+        int y = panelY(i);
+        g.fill(x, y, x + PANEL_WIDTH, y + TITLE, accent(0.95));
+        g.drawCenteredString(font, p.title, x + PANEL_WIDTH / 2, y + 4, 0xFFFFFFFF);
+        triangle(g, x + PANEL_WIDTH - 11, y + 6, p.collapsed);
+        if (p.collapsed) return;
+        g.fill(x, y + TITLE, x + PANEL_WIDTH, y + panelHeight(i), BACKGROUND);
+        if (i == SEARCH) {
+            g.fill(x + 3, y + TITLE + 3, x + PANEL_WIDTH - 3, y + TITLE + 16, search.isEmpty() ? 0xFF3C3C3C : accent(1));
+            g.fill(x + 4, y + TITLE + 4, x + PANEL_WIDTH - 4, y + TITLE + 15, 0xFF161616);
+            String text = search;
+            while (font.width(text) > PANEL_WIDTH - 18) text = text.substring(1);
+            if (System.currentTimeMillis() / 500 % 2 == 0) text += "_";
+            g.drawString(font, text, x + 7, y + TITLE + 6, TEXT);
+        }
+        int ly = y + listOffset(i);
+        for (Module m : modules(i)) {
+            boolean over = inside(mx, my, x, ly, PANEL_WIDTH, LINE);
+            double a = i == SEARCH ? m.enabled ? 1 : 0 : animate(m, m.enabled);
+            if (over) g.fill(x, ly, x + PANEL_WIDTH, ly + LINE, 0x28FFFFFF);
+            if (a > 0.02) {
+                // The highlight grows from the left when a module goes on.
+                g.fill(x, ly, x + (int) Math.round(PANEL_WIDTH * a), ly + LINE, accent(0.28));
+                g.fill(x, ly, x + 2, ly + (int) Math.round(LINE * a), accent(1));
+            }
+            g.drawString(font, m.name, x + 7, ly + 3, m.enabled ? 0xFFFFFFFF : over ? 0xFFE0E0E0 : 0xFFB8B8B8);
+            ly += LINE;
+        }
+    }
+
+    private void triangle(GuiGraphics g, int x, int y, boolean collapsed) {
+        for (int i = 0; i < 4; i++) {
+            if (collapsed) g.fill(x + i, y - 1 + i, x + i + 1, y + 6 - i, 0xFFFFFFFF);
+            else g.fill(x + i, y + i, x + 7 - i, y + i + 1, 0xFFFFFFFF);
+        }
+    }
+
+    private void drawSettings(GuiGraphics g, int mx, int my) {
         int x = left();
         int y = top();
-        window(g, x, y, WIDTH, HEIGHT);
+        int h = windowHeight();
+        g.fill(x - 1, y - 1, x + W + 1, y + h + 1, accent(0.6));
+        g.fill(x, y, x + W, y + h, 0xFF1A1A1A);
+        g.fill(x, y, x + W, y + TITLE, accent(1));
+        g.drawCenteredString(font, open.name, x + W / 2, y + 4, 0xFFFFFFFF);
+        boolean cross = inside(mx, my, x + W - 17, y, 17, TITLE);
+        g.fill(x + W - 17, y, x + W, y + TITLE, cross ? 0xFFD03A3A : 0x40000000);
+        g.drawCenteredString(font, "x", x + W - 8, y + 3, 0xFFFFFFFF);
 
-        // Sidebar
-        Draw.rounded(g, x + 1, y + 1, SIDE - 1, HEIGHT - 2, 5, 0xFF17171F);
-        g.drawString(font, "\u00a7lGLINT", x + 9, y + 9, 0xFF000000 | Colors.theme(0));
-        g.fill(x + 9, y + 20, x + SIDE - 9, y + 21, Colors.alpha(Colors.theme(0.5), 0.6));
-        for (int i = 0; i < Modules.CATEGORIES.length; i++) {
-            String c = Modules.CATEGORIES[i];
-            int cy = y + 30 + i * 18;
-            double a = animate(c, c.equals(category));
-            boolean over = inside(mx, my, x + 4, cy, SIDE - 8, 15);
-            if (a > 0.02) Draw.rounded(g, x + 4, cy, SIDE - 8, 15, 4, Colors.alpha(Colors.theme(0.2), a * 0.35));
-            else if (over) Draw.rounded(g, x + 4, cy, SIDE - 8, 15, 4, 0x18FFFFFF);
-            int bar = (int) Math.round(9 * a);
-            if (bar > 0) g.fill(x + 5, cy + 7 - bar / 2, x + 7, cy + 7 - bar / 2 + bar, 0xFF000000 | Colors.theme(0));
-            g.drawString(font, c, x + 10 + (int) (a * 2), cy + 4, c.equals(category) ? TEXT : over ? 0xFFC8C8D4 : DIM);
-        }
-        g.drawString(font, "v1.2.0", x + 9, y + HEIGHT - 14, 0xFF50505E);
-
-        if (open == null) drawCards(g, x, y, mx, my);
-        else drawSettings(g, x, y, mx, my);
-    }
-
-    private void drawCards(GuiGraphics g, int x, int y, int mx, int my) {
-        g.drawString(font, "\u00a7l" + category, x + SIDE + 8, y + 9, TEXT);
-        List<Module> modules = modules();
-        Module hovered = null;
-        for (int i = 0; i < modules.size(); i++) {
-            Module m = modules.get(i);
-            int cx = cardX(i);
-            int cy = cardY(i);
-            boolean over = inside(mx, my, cx, cy, 111, 32);
-            if (over) hovered = m;
-            double a = animate(m, m.enabled);
-            Draw.rounded(g, cx, cy, 111, 32, 5, Colors.alpha(Colors.theme(0.15 * i), 0.15 + a * 0.75));
-            Draw.rounded(g, cx + 1, cy + 1, 109, 30, 4, 0xFF000000 | Colors.lerp(over ? 0x262632 : 0x1B1B25, Colors.theme(0.15 * i), a * 0.22));
-            g.drawString(font, m.name, cx + 7, cy + 6, m.enabled ? TEXT : 0xFFC0C0CE);
-            String info = m.enabled ? "On" : "Off";
-            for (Setting s : m.settings) {
-                if (m.enabled && s instanceof Setting.Choice c && c.name.equals("Style")) info = c.get();
-            }
-            g.drawString(font, fit(info, 72), cx + 7, cy + 18, DIM);
-            toggle(g, cx + 88, cy + 5, a);
-            // Three dots: there are settings here.
-            boolean gear = inside(mx, my, cx + 86, cy + 17, 24, 14);
-            for (int d = 0; d < 3; d++) g.fill(cx + 92 + d * 4, cy + 22, cx + 94 + d * 4, cy + 24, gear ? TEXT : DIM);
-        }
-        String hint = Skies.error != null && Modules.SKY.enabled ? Skies.error
-                : hovered != null ? hovered.description : "Left click: on/off.  Right click or dots: settings.";
-        int line = y + HEIGHT - 26;
-        for (var part : font.split(net.minecraft.network.chat.Component.literal(hint), WIDTH - SIDE - 16)) {
-            if (line > y + HEIGHT - 10) break;
-            g.drawString(font, part, x + SIDE + 8, line, 0xFF77778A);
+        int line = y + TITLE + 4;
+        for (var part : font.split(net.minecraft.network.chat.Component.literal(open.description), W - 12)) {
+            if (line > y + TITLE + 14) break;
+            g.drawString(font, part, x + 6, line, 0xFF9A9A9A);
             line += 10;
         }
-    }
-
-    private void toggle(GuiGraphics g, int x, int y, double a) {
-        Draw.rounded(g, x, y, 17, 9, 4, 0xFF000000 | Colors.lerp(0x3A3A46, Colors.theme(0), a));
-        Draw.rounded(g, x + 1 + (int) Math.round(a * 8), y + 1, 7, 7, 3, 0xFFFFFFFF);
-    }
-
-    private void drawSettings(GuiGraphics g, int x, int y, int mx, int my) {
-        int cx = x + SIDE + 6;
-        int w = WIDTH - SIDE - 12;
-        boolean back = inside(mx, my, cx, y + 5, 44, 15);
-        Draw.rounded(g, cx, y + 5, 44, 15, 4, 0xFF000000 | Colors.lerp(Colors.theme(0), 0, back ? 0.1 : 0.4));
-        g.drawString(font, "< Back", cx + 6, y + 9, TEXT);
-        g.drawString(font, "\u00a7l" + open.name, cx + 52, y + 9, TEXT);
-        toggle(g, cx + w - 19, y + 8, animate(open, open.enabled));
-        g.drawString(font, "Right click or Esc: go back", cx + 2, y + HEADER + 3, 0xFF66667A);
 
         List<Row> rows = rows();
         int top = listTop();
-        int visible = listHeight();
-        int total = rows.stream().mapToInt(Row::height).sum();
+        int visible = visible();
+        int total = total();
         scroll = Math.clamp(scroll, 0, Math.max(0, total - visible));
-        // The settings slide in from the right.
-        double t = Math.min(1, (System.currentTimeMillis() - openedAt) / 180.0);
-        int slide = (int) (Math.pow(1 - t, 3) * 40);
-        g.enableScissor(cx, top, cx + w, top + visible);
+        g.enableScissor(x, top, x + W, top + visible);
         int ry = top - scroll;
         for (Row row : rows) {
             if (ry + row.height > top && ry < top + visible) {
-                boolean over = my >= top && my < top + visible && inside(mx, my, cx, ry, w - 4, row.height);
-                drawRow(g, row, cx + slide, ry, w - 4, over, mx);
+                boolean over = my >= top && my < top + visible && inside(mx, my, x + 2, ry, W - 8, row.height);
+                drawRow(g, row, x + 2, ry, W - 8, over, mx);
             }
             ry += row.height;
         }
@@ -230,16 +291,28 @@ public final class ClickGui extends ScaledScreen {
         if (total > visible) {
             int bar = Math.max(12, visible * visible / total);
             int at = top + (visible - bar) * scroll / (total - visible);
-            Draw.rounded(g, cx + w - 2, at, 2, bar, 1, 0xFF000000 | Colors.theme(0.5));
+            g.fill(x + W - 4, top, x + W - 2, top + visible, 0xFF2A2A2A);
+            g.fill(x + W - 4, at, x + W - 2, at + bar, accent(1));
         }
+
+        int by = y + h - 18;
+        g.fill(x + 6, by, x + W - 6, by + 1, 0xFF333333);
+        checkbox(g, x + 6, by + 5, animate("active", open.enabled));
+        g.drawString(font, "Active", x + 20, by + 6, TEXT);
+        String hint = "Esc or right click: close";
+        g.drawString(font, hint, x + W - 6 - font.width(hint), by + 6, 0xFF6E6E6E);
+    }
+
+    private void checkbox(GuiGraphics g, int x, int y, double a) {
+        g.fill(x, y, x + 10, y + 10, a > 0.5 ? accent(1) : 0xFF555555);
+        g.fill(x + 1, y + 1, x + 9, y + 9, 0xFF161616);
+        int r = (int) Math.round(3 * a);
+        if (r > 0) g.fill(x + 5 - r, y + 5 - r, x + 5 + r, y + 5 + r, accent(1));
     }
 
     private String fit(String text, int space) {
         return font.width(text) <= space ? text : font.plainSubstrByWidth(text, space - 6) + "..";
     }
-
-    /** The controls sit on the right, from this offset on. */
-    private static final int CONTROL = 104;
 
     private void drawRow(GuiGraphics g, Row row, int x, int y, int w, boolean over, int mx) {
         int control = x + CONTROL;
@@ -252,16 +325,16 @@ public final class ClickGui extends ScaledScreen {
                 int ox = x + 4 + i * (w / 2);
                 boolean hover = over && mx >= x + i * (w / 2) && mx < x + (i + 1) * (w / 2);
                 boolean chosen = choice.is(option);
-                if (chosen || hover) {
-                    Draw.rounded(g, ox, y, w / 2 - 4, 12, 3, chosen ? Colors.alpha(Colors.theme(0), 0.55) : 0x22FFFFFF);
-                }
-                g.drawString(font, fit(option, w / 2 - 14), ox + 5, y + 2, chosen || hover ? TEXT : DIM);
+                g.fill(ox, y, ox + w / 2 - 4, y + 12, chosen ? accent(0.45) : hover ? 0x28FFFFFF : 0xFF141414);
+                g.drawString(font, fit(option, w / 2 - 14), ox + 5, y + 2, chosen || hover ? TEXT : 0xFFA0A0A0);
             }
             return;
         }
-        if (over) Draw.rounded(g, x, y, w, row.height - 1, 3, 0x10FFFFFF);
-        String name = row.bind ? "Keybind" : row.setting.name;
-        if (!(row.setting instanceof Setting.Action)) g.drawString(font, fit(name, row.setting instanceof Setting.Toggle ? w - 30 : CONTROL - 8), x + 4, y + 4, 0xFFD0D0DC);
+        if (over) g.fill(x, y, x + w, y + row.height, 0x12FFFFFF);
+        String name = row.bind ? "Bind" : row.setting.name;
+        if (!(row.setting instanceof Setting.Action)) {
+            g.drawString(font, fit(name, row.setting instanceof Setting.Toggle ? w - 30 : CONTROL - 8), x + 4, y + 4, 0xFFD8D8D8);
+        }
         if (row.bind) {
             String key = binding ? "Press a key..." : open.key == -1 ? "None"
                     : InputConstants.Type.KEYSYM.getOrCreate(open.key).getDisplayName().getString();
@@ -269,33 +342,32 @@ public final class ClickGui extends ScaledScreen {
             return;
         }
         switch (row.setting) {
-            case Setting.Toggle toggle -> toggle(g, right - 17, y + 4, animate(toggle, toggle.on));
+            case Setting.Toggle toggle -> checkbox(g, control, y + 3, animate(toggle, toggle.on));
             case Setting.Slider slider -> {
                 int end = right - 44;
                 int filled = (int) ((end - control) * slider.fraction());
-                Draw.rounded(g, control, y + 7, end - control, 3, 1, 0xFF30303C);
-                if (filled > 2) Draw.rounded(g, control, y + 7, filled, 3, 1, 0xFF000000 | Colors.theme(0));
-                Draw.rounded(g, control + filled - 3, y + 5, 7, 7, 3, 0xFFFFFFFF);
-                g.drawString(font, slider.text(), right - font.width(slider.text()), y + 4, DIM);
+                g.fill(control, y + 7, end, y + 9, 0xFF3C3C3C);
+                g.fill(control, y + 7, control + filled, y + 9, accent(1));
+                Draw.rounded(g, control + filled - 3, y + 5, 6, 6, 2, accent(1));
+                g.drawString(font, slider.text(), right - font.width(slider.text()), y + 4, 0xFFB0B0B0);
             }
             case Setting.Choice choice -> {
                 box(g, control, y, right - control, fit(choice.get(), right - control - 26), choice.open);
-                g.drawString(font, "<", control + 4, y + 4, over && mx < control + 13 && mx >= control ? TEXT : DIM);
-                g.drawString(font, ">", right - 9, y + 4, over && mx >= right - 13 ? TEXT : DIM);
+                g.drawString(font, "<", control + 4, y + 4, over && mx < control + 13 && mx >= control ? TEXT : 0xFF8A8A8A);
+                g.drawString(font, ">", right - 9, y + 4, over && mx >= right - 13 ? TEXT : 0xFF8A8A8A);
             }
             case Setting.Text text -> {
                 boolean active = typing == text;
                 String value = text.get();
                 while (font.width(value) > right - control - 12) value = value.substring(1);
                 if (active && System.currentTimeMillis() / 500 % 2 == 0) value += "_";
-                Draw.rounded(g, control, y + 1, right - control, 14, 3, active ? 0xFF000000 | Colors.theme(0) : 0xFF30303C);
-                Draw.rounded(g, control + 1, y + 2, right - control - 2, 12, 2, 0xFF14141B);
+                box(g, control, y, right - control, "", active);
                 g.drawString(font, value.isEmpty() && !active ? "click to type" : value, control + 5, y + 4,
-                        value.isEmpty() ? 0xFF55556A : TEXT);
+                        value.isEmpty() ? 0xFF6E6E6E : TEXT);
             }
             case Setting.Action action -> {
-                Draw.rounded(g, x + 4, y + 1, w - 8, 14, 4,
-                        0xFF000000 | Colors.lerp(Colors.theme(0), 0x101017, over ? 0.35 : 0.65));
+                g.fill(x + 4, y + 1, x + w - 4, y + 15, over ? accent(1) : 0xFF3C3C3C);
+                g.fill(x + 5, y + 2, x + w - 5, y + 14, over ? 0xFF303030 : 0xFF242424);
                 g.drawCenteredString(font, action.name, x + w / 2, y + 4, TEXT);
             }
             case Setting.GlintPreview ignored -> {
@@ -310,72 +382,84 @@ public final class ClickGui extends ScaledScreen {
     }
 
     private void box(GuiGraphics g, int x, int y, int w, String text, boolean active) {
-        Draw.rounded(g, x, y + 1, w, 14, 4, active ? Colors.alpha(Colors.theme(0), 0.6) : 0xFF262631);
+        g.fill(x, y + 1, x + w, y + 15, active ? accent(1) : 0xFF3C3C3C);
+        g.fill(x + 1, y + 2, x + w - 1, y + 14, 0xFF161616);
         g.drawCenteredString(font, text, x + w / 2, y + 4, TEXT);
     }
 
     // ---- Input ----
 
-    @Override
-    protected boolean click(double mx, double my, int button) {
-        int x = left();
-        int y = top();
-        typing = null;
-        binding = false;
-        if (open != null && (button == 1 || !inside(mx, my, x, y, WIDTH, HEIGHT))) {
-            open(null);
-            return true;
+    private Module moduleAt(double mx, double my) {
+        // The last window is drawn on top.
+        for (int i = PANELS.length - 1; i >= 0; i--) {
+            if (!inside(mx, my, panelX(i), panelY(i), PANEL_WIDTH, panelHeight(i))) continue;
+            if (PANELS[i].collapsed) return null;
+            int index = (int) Math.floor((my - panelY(i) - listOffset(i)) / LINE);
+            List<Module> modules = modules(i);
+            return index >= 0 && index < modules.size() ? modules.get(index) : null;
         }
-        for (int i = 0; i < Modules.CATEGORIES.length; i++) {
-            if (inside(mx, my, x + 4, y + 30 + i * 18, SIDE - 8, 16)) {
-                open(null);
-                category = Modules.CATEGORIES[i];
-                return true;
-            }
-        }
-        if (open == null) {
-            List<Module> modules = modules();
-            for (int i = 0; i < modules.size(); i++) {
-                if (!inside(mx, my, cardX(i), cardY(i), 111, 32)) continue;
-                Module m = modules.get(i);
-                boolean dots = inside(mx, my, cardX(i) + 86, cardY(i) + 17, 25, 15);
-                if (button == 0 && !dots) m.enabled = !m.enabled;
-                else open(m);
-                return true;
-            }
-        } else if (clickSettings(mx, my, x, y)) {
-            return true;
-        }
-        if (button == 0 && inside(mx, my, x, y, WIDTH, HEADER)) {
-            dragging = true;
-            dragX = mx - x;
-            dragY = my - y;
-            return true;
-        }
-        return inside(mx, my, x, y, WIDTH, HEIGHT);
+        return null;
     }
 
-    private boolean clickSettings(double mx, double my, int x, int y) {
-        int cx = x + SIDE + 6;
-        int w = WIDTH - SIDE - 12;
-        if (inside(mx, my, cx, y + 4, 46, 17)) {
+    @Override
+    protected boolean click(double mx, double my, int button) {
+        typing = null;
+        binding = false;
+        if (open != null) {
+            clickWindow(mx, my, button);
+            return true;
+        }
+        if (clickTab(mx, my, 0)) return true;
+        Module m = moduleAt(mx, my);
+        if (m != null) {
+            if (button == 0) m.enabled = !m.enabled;
+            else open(m);
+            return true;
+        }
+        for (int i = PANELS.length - 1; i >= 0; i--) {
+            int x = panelX(i);
+            int y = panelY(i);
+            if (!inside(mx, my, x, y, PANEL_WIDTH, TITLE)) continue;
+            if (button == 1 || mx >= x + PANEL_WIDTH - 15) {
+                PANELS[i].collapsed = !PANELS[i].collapsed;
+            } else if (button == 0) {
+                // Fix all places first, so the other windows stay put while this one moves.
+                for (int k = PANELS.length - 1; k >= 0; k--) {
+                    int kx = panelX(k);
+                    int ky = panelY(k);
+                    PANELS[k].x = kx;
+                    PANELS[k].y = ky;
+                }
+                dragging = PANELS[i];
+                dragX = mx - x;
+                dragY = my - y;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void clickWindow(double mx, double my, int button) {
+        int x = left();
+        int y = top();
+        int h = windowHeight();
+        if (button == 1 || !inside(mx, my, x, y, W, h) || inside(mx, my, x + W - 17, y, 17, TITLE)) {
             open(null);
-            return true;
+            return;
         }
-        if (inside(mx, my, cx + w - 22, y + 4, 24, 17)) {
+        if (inside(mx, my, x + 4, y + h - 16, 60, 15)) {
             open.enabled = !open.enabled;
-            return true;
+            return;
         }
-        if (!inside(mx, my, cx, listTop(), w, listHeight())) return false;
+        if (!inside(mx, my, x, listTop(), W, visible())) return;
         int ry = listTop() - scroll;
         for (Row row : rows()) {
-            if (inside(mx, my, cx, ry, w - 4, row.height)) {
-                clickRow(row, mx, cx, w - 4);
-                return true;
+            if (inside(mx, my, x + 2, ry, W - 8, row.height)) {
+                clickRow(row, mx, x + 2, W - 8);
+                return;
             }
             ry += row.height;
         }
-        return true;
     }
 
     private void clickRow(Row row, double mx, int x, int w) {
@@ -418,8 +502,8 @@ public final class ClickGui extends ScaledScreen {
     }
 
     private void slide(double mx) {
-        int control = left() + SIDE + 6 + CONTROL;
-        int end = left() + WIDTH - 6 - 4 - 4 - 44;
+        int control = left() + 2 + CONTROL;
+        int end = left() + 2 + W - 8 - 4 - 44;
         sliding.set(sliding.min + (mx - control) / (end - control) * (sliding.max - sliding.min));
     }
 
@@ -431,9 +515,9 @@ public final class ClickGui extends ScaledScreen {
             slide(mx);
             return true;
         }
-        if (dragging) {
-            windowX = Math.clamp((int) (mx - dragX), 0, Math.max(0, viewWidth() - WIDTH));
-            windowY = Math.clamp((int) (my - dragY), 0, Math.max(0, viewHeight() - HEIGHT));
+        if (dragging != null) {
+            dragging.x = Math.clamp((int) (mx - dragX), 0, Math.max(0, viewWidth() - PANEL_WIDTH));
+            dragging.y = Math.clamp((int) (my - dragY), 0, Math.max(0, viewHeight() - TITLE));
             return true;
         }
         return super.mouseDragged(event, dx, dy);
@@ -441,21 +525,22 @@ public final class ClickGui extends ScaledScreen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        dragging = false;
+        dragging = null;
         sliding = null;
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-        scroll -= (int) (vertical * 20);
+        if (open != null) scroll -= (int) (vertical * 20);
         return true;
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (typing == null) return super.charTyped(event);
-        if (event.isAllowedChatCharacter()) typing.set(typing.get() + event.codepointAsString());
+        if (!event.isAllowedChatCharacter()) return true;
+        if (typing != null) typing.set(typing.get() + event.codepointAsString());
+        else if (open == null && search.length() < 30) search += event.codepointAsString();
         return true;
     }
 
@@ -480,8 +565,12 @@ public final class ClickGui extends ScaledScreen {
             onClose();
             return true;
         }
-        if (open != null && (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE)) {
-            open(null);
+        if (open != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE) open(null);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+            search = search.substring(0, search.length() - 1);
             return true;
         }
         return super.keyPressed(event);

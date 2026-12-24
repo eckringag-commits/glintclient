@@ -215,8 +215,19 @@ public final class ClientTest implements FabricClientGameTest {
                 c.takeScreenshot("gui-" + m.name);
             }
             c.runOnClient(mc -> ((ClickGui) mc.screen).open(null));
+            c.getInput().typeChars("slow");
             c.waitTicks(12);
-            c.takeScreenshot("gui-world");
+            c.takeScreenshot("gui-search");
+            // Drag the first window, then check that it moved.
+            c.getInput().setCursorPos(80, 60);
+            c.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            c.waitTicks(2);
+            c.getInput().setCursorPos(180, 160);
+            c.waitTicks(2);
+            c.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            c.waitTicks(2);
+            check(ClickGui.PANELS[0].y > 50, "dragging a window: " + ClickGui.PANELS[0].x + " " + ClickGui.PANELS[0].y);
+            ClickGui.resetPanels();
             c.setScreen(WaypointScreen::new);
             c.waitTicks(12);
             c.takeScreenshot("waypoints");

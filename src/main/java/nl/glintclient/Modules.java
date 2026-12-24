@@ -118,7 +118,7 @@ public final class Modules {
     public static final Choice themeSize = new Choice("Menu size", "Small", "Normal", "Big");
     public static final Module THEME = new Module("HUD", "Theme", true,
             "Color and size of the menu.", themeColor, themeSize,
-            new Action("Center the menu", ClickGui::center));
+            new Action("Reset windows", ClickGui::resetPanels));
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
             WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME);

@@ -36,7 +36,7 @@ public final class WaypointScreen extends ScaledScreen {
         String[] old = name == null ? null : new String[] {name.getValue(),
                 xyz[0].getValue(), xyz[1].getValue(), xyz[2].getValue()};
         left = Math.max(0, viewWidth() - BOX_WIDTH) / 2;
-        top = Math.max(0, viewHeight() - BOX_HEIGHT) / 2;
+        top = Math.max(18, (viewHeight() - BOX_HEIGHT) / 2);
 
         int y = top + BOX_HEIGHT - 58;
         name = box(left + 10, y, BOX_WIDTH - 20 - 186, "Name", 32);
@@ -120,7 +120,7 @@ public final class WaypointScreen extends ScaledScreen {
 
     private void button(GuiGraphics g, int mx, int my, int x, int y, int w, String text, int background, Runnable run) {
         boolean over = mx >= x && mx < x + w && my >= y && my < y + 14;
-        Draw.rounded(g, x, y, w, 14, 3, 0xFF000000 | (over ? Colors.lerp(background, 0xFFFFFF, 0.2) : background));
+        Draw.rounded(g, x, y, w, 14, 0, 0xFF000000 | (over ? Colors.lerp(background, 0xFFFFFF, 0.2) : background));
         g.drawCenteredString(font, text, x + w / 2, y + 3, TEXT);
         buttons.add(new Button(x, y, w, 14, run));
     }
@@ -128,9 +128,8 @@ public final class WaypointScreen extends ScaledScreen {
     @Override
     protected void draw(GuiGraphics g, int mx, int my, float delta) {
         buttons.clear();
-        window(g, left, top, BOX_WIDTH, BOX_HEIGHT);
-        g.drawCenteredString(font, "\u00a7lWaypoints", left + BOX_WIDTH / 2, top + 6, 0xFFFFFFFF);
-        button(g, mx, my, left + 8, top + 4, 44, "< Back", Colors.lerp(Colors.theme(0), 0, 0.4), () -> minecraft.setScreen(new ClickGui()));
+        tabs(g, 1, mx, my);
+        window(g, left, top, BOX_WIDTH, BOX_HEIGHT, "Waypoints");
 
         list(g, mx, my);
 
@@ -143,16 +142,16 @@ public final class WaypointScreen extends ScaledScreen {
         for (int i = 0; i < Waypoints.COLORS.length; i++) {
             int c = Waypoints.COLORS[i];
             int x = left + 10 + i * 13;
-            if (c == color) Draw.rounded(g, x - 1, y, 12, 12, 3, 0xFFFFFFFF);
-            Draw.rounded(g, x, y + 1, 10, 10, 3, 0xFF000000 | c);
+            if (c == color) Draw.rounded(g, x - 1, y, 12, 12, 0, 0xFFFFFFFF);
+            Draw.rounded(g, x, y + 1, 10, 10, 0, 0xFF000000 | c);
             buttons.add(new Button(x, y, 12, 12, () -> color = c));
         }
         y = top + BOX_HEIGHT - 20;
-        button(g, mx, my, left + 10, y, 88, "My position", 0x2A2A35, this::usePosition);
+        button(g, mx, my, left + 10, y, 88, "My position", 0x333333, this::usePosition);
         int accent = Colors.lerp(Colors.theme(0), 0, 0.25);
         button(g, mx, my, left + BOX_WIDTH - 62, y, 52, "Save", accent, this::submit);
         button(g, mx, my, left + BOX_WIDTH - 128, y, 62, "Fly there", 0x2F6B4A, this::flyToForm);
-        if (editing != null) button(g, mx, my, left + BOX_WIDTH - 176, y, 44, "Cancel", 0x2A2A35, this::stopEditing);
+        if (editing != null) button(g, mx, my, left + BOX_WIDTH - 176, y, 44, "Cancel", 0x333333, this::stopEditing);
         drawWidgets(g, mx, my, delta);
     }
 
@@ -174,8 +173,8 @@ public final class WaypointScreen extends ScaledScreen {
             int y = y0 + i * ROW - scroll;
             if (y + ROW <= y0 || y >= y0 + h) continue;
             boolean target = Waypoints.target == w;
-            Draw.rounded(g, left + 8, y + 1, BOX_WIDTH - 16, ROW - 2, 4, target ? 0x60FFFFFF & (0xFF000000 | Colors.theme(0)) : 0x50303040);
-            Draw.rounded(g, left + 12, y + 7, 9, 9, 3, w.visible ? 0xFF000000 | w.color : 0xFF3A3A44);
+            Draw.rounded(g, left + 8, y + 1, BOX_WIDTH - 16, ROW - 2, 0, target ? 0x60FFFFFF & (0xFF000000 | Colors.theme(0)) : 0x38FFFFFF);
+            Draw.rounded(g, left + 12, y + 7, 9, 9, 0, w.visible ? 0xFF000000 | w.color : 0xFF3A3A44);
             buttons.add(new Button(left + 10, y + 4, 14, 14, () -> {
                 w.visible = !w.visible;
                 Config.saveWaypoints();
@@ -199,7 +198,7 @@ public final class WaypointScreen extends ScaledScreen {
                 Waypoints.teleport(w);
                 onClose();
             });
-            button(g, mx, my, right - 66, y + 5, 30, "Edit", 0x2A2A35, () -> edit(w));
+            button(g, mx, my, right - 66, y + 5, 30, "Edit", 0x333333, () -> edit(w));
             button(g, mx, my, right - 34, y + 5, 26, "Del", 0x6B2A35, () -> {
                 if (editing == w) stopEditing();
                 Waypoints.remove(w);
@@ -214,6 +213,7 @@ public final class WaypointScreen extends ScaledScreen {
 
     @Override
     protected boolean click(double mx, double my, int button) {
+        if (clickTab(mx, my, 1)) return true;
         if (button == 1) {
             minecraft.setScreen(new ClickGui());
             return true;

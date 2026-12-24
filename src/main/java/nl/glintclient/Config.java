@@ -52,9 +52,12 @@ public final class Config {
                 warn(m.name, e);
             }
         }
-        if (root.get("menu") instanceof JsonArray a && a.size() == 2) {
-            ClickGui.windowX = a.get(0).getAsInt();
-            ClickGui.windowY = a.get(1).getAsInt();
+        if (root.get("windows") instanceof JsonArray a && a.size() == ClickGui.PANELS.length * 3) {
+            for (int i = 0; i < ClickGui.PANELS.length; i++) {
+                ClickGui.PANELS[i].x = a.get(i * 3).getAsInt();
+                ClickGui.PANELS[i].y = a.get(i * 3 + 1).getAsInt();
+                ClickGui.PANELS[i].collapsed = a.get(i * 3 + 2).getAsBoolean();
+            }
         }
     }
 
@@ -70,10 +73,13 @@ public final class Config {
             }
             root.add(m.name, o);
         }
-        JsonArray menu = new JsonArray();
-        menu.add(ClickGui.windowX);
-        menu.add(ClickGui.windowY);
-        root.add("menu", menu);
+        JsonArray windows = new JsonArray();
+        for (ClickGui.Panel p : ClickGui.PANELS) {
+            windows.add(p.x);
+            windows.add(p.y);
+            windows.add(p.collapsed);
+        }
+        root.add("windows", windows);
         write("settings.json", root);
     }
 

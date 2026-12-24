@@ -11,7 +11,10 @@ public abstract class ScaledScreen extends Screen {
     protected static final int WIDTH = 300;
     protected static final int HEIGHT = 196;
     protected static final int TEXT = 0xFFF2F2F7;
-    protected static final int DIM = 0xFF8E8EA2;
+    protected static final int DIM = 0xFF9A9A9A;
+    protected static final int BACKGROUND = 0xD8181818;
+    private static final String[] TABS = {"Modules", "Waypoints"};
+    private static final int TAB_WIDTH = 64;
 
     private final long opened = System.currentTimeMillis();
 
@@ -24,7 +27,7 @@ public abstract class ScaledScreen extends Screen {
         var window = Minecraft.getInstance().getWindow();
         int small = Math.max(2, (int) Math.round(window.getHeight() / 540.0));
         int wanted = small + (Modules.themeSize.is("Big") ? 2 : Modules.themeSize.is("Normal") ? 1 : 0);
-        int fits = Math.min(window.getWidth() / (WIDTH + 8), window.getHeight() / (HEIGHT + 8));
+        int fits = Math.min(window.getWidth() / (WIDTH + 8), window.getHeight() / (HEIGHT + 24));
         return Math.max(1, Math.min(wanted, fits));
     }
 
@@ -83,13 +86,38 @@ public abstract class ScaledScreen extends Screen {
         }
     }
 
-    /** Dark window with a glowing, colored edge. */
-    protected static void window(GuiGraphics g, int x, int y, int w, int h) {
-        for (int i = 4; i >= 1; i--) {
-            Draw.rounded(g, x - i, y - i, w + i * 2, h + i * 2, 6 + i, Colors.alpha(Colors.theme(0.3), 0.07));
+    protected static int accent(double alpha) {
+        return Colors.alpha(Colors.theme(0), alpha);
+    }
+
+    /** Flat dark window with a colored title bar. */
+    protected final void window(GuiGraphics g, int x, int y, int w, int h, String title) {
+        g.fill(x, y, x + w, y + 15, accent(0.95));
+        g.fill(x, y + 15, x + w, y + h, BACKGROUND);
+        g.drawCenteredString(font, title, x + w / 2, y + 4, 0xFFFFFFFF);
+    }
+
+    /** The two pages, at the top of the screen. */
+    protected final void tabs(GuiGraphics g, int current, int mx, int my) {
+        for (int i = 0; i < TABS.length; i++) {
+            int x = tabX(i);
+            boolean over = mx >= x && mx < x + TAB_WIDTH && my >= 0 && my < 15;
+            g.fill(x, 0, x + TAB_WIDTH, 15, i == current ? accent(0.95) : over ? 0xE0383838 : BACKGROUND);
+            g.drawCenteredString(font, TABS[i], x + TAB_WIDTH / 2, 4, i == current || over ? 0xFFFFFFFF : 0xFFB8B8B8);
         }
-        Draw.themeBar(g, x, y, w, h, 6, true);
-        Draw.rounded(g, x + 1, y + 1, w - 2, h - 2, 5, 0xFF101017);
+    }
+
+    protected final boolean clickTab(double mx, double my, int current) {
+        for (int i = 0; i < TABS.length; i++) {
+            if (mx < tabX(i) || mx >= tabX(i) + TAB_WIDTH || my >= 15) continue;
+            if (i != current) minecraft.setScreen(i == 0 ? new ClickGui() : new WaypointScreen());
+            return true;
+        }
+        return false;
+    }
+
+    private int tabX(int i) {
+        return viewWidth() / 2 - TABS.length * TAB_WIDTH / 2 + i * TAB_WIDTH;
     }
 
     private MouseButtonEvent scaled(MouseButtonEvent e) {
