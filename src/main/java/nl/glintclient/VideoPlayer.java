@@ -20,6 +20,10 @@ public interface VideoPlayer {
 
     void key(Key key);
 
+    /** Goes to the next video when one is over; only the Mac window can do this. */
+    default void autoScroll(boolean on) {
+    }
+
     /** Goes up every time the player asks, inside the video window, to go back to the game. */
     default int returns() {
         return 0;

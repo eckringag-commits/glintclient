@@ -141,10 +141,11 @@ public final class Modules {
     public static final Setting.Key shortsPrevious = new Setting.Key("Previous video", GLFW.GLFW_KEY_UP);
     public static final Setting.Key shortsPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_LEFT);
     public static final Setting.Key shortsMute = new Setting.Key("Sound on / off", GLFW.GLFW_KEY_RIGHT);
+    public static final Toggle shortsAuto = new Toggle("Auto scroll (Mac)", true);
     public static final Setting.Key shortsMouse = new Setting.Key("Free the mouse", GLFW.GLFW_KEY_RIGHT_ALT);
     public static final Module SHORTS = new Module("Media", "Shorts", false,
             "Videos on top of the game. Use the 'Free the mouse' key to click in them. Windows and Mac.",
-            shortsSite, shortsPlace, shortsSize, shortsMouse, shortsNext, shortsPrevious, shortsPause, shortsMute);
+            shortsSite, shortsPlace, shortsSize, shortsAuto, shortsMouse, shortsNext, shortsPrevious, shortsPause, shortsMute);
 
     public static final Slider soundVolume = new Slider("Volume for others", 0, 200, 5, 100, "%");
     public static final Slider soundOwnVolume = new Slider("Volume for you", 0, 100, 5, 60, "%");

@@ -25,6 +25,9 @@ public final class MacCheck {
             a.play().catch(e => document.title = 'play failed ' + e);
             </script>""";
 
+    /** A "video" of three seconds that starts over, like a Short. */
+    private static final String LOOP = PAGE.replace("8000 * 60", "8000 * 3")
+            .replace("new Audio(URL", "document.createElement('video'); a.loop = true; a.src = (URL");
     private static final byte[] COVER = cover();
 
     private static byte[] cover() {
@@ -45,7 +48,7 @@ public final class MacCheck {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", e -> {
             boolean image = e.getRequestURI().getPath().endsWith(".png");
-            byte[] data = image ? COVER : PAGE.getBytes(StandardCharsets.UTF_8);
+            byte[] data = image ? COVER : e.getRequestURI().getPath().equals("/loop") ? LOOP.getBytes(StandardCharsets.UTF_8) : PAGE.getBytes(StandardCharsets.UTF_8);
             e.getResponseHeaders().add("Content-Type", image ? "image/png" : "text/html; charset=utf-8");
             e.sendResponseHeaders(200, data.length);
             e.getResponseBody().write(data);
@@ -99,16 +102,32 @@ public final class MacCheck {
             bridge.stop();
         }
 
+        for (boolean auto : new boolean[] {true, false}) {
+            w.open("http://127.0.0.1:" + server.getAddress().getPort() + "/loop", dir);
+            w.autoScroll(auto);
+            Thread.sleep(14000);
+            System.out.println("[mac] auto scroll " + auto + ": " + w.state().replace('\n', '|'));
+            check(w.state().contains("ArrowDown") == auto, "auto scroll " + auto);
+        }
+
         for (String[] site : new String[][] {{"youtube", "https://www.youtube.com/shorts"}, {"tiktok", "https://www.tiktok.com/foryou"}}) {
             w.open(site[1], dir);
             w.place(120, 30, 460, 700);
             Thread.sleep(14000);
             System.out.println("[mac] " + site[0] + " " + w.state().replace('\n', '|'));
             shot(dir, site[0] + "1");
+            w.autoScroll(true);
             w.key(VideoPlayer.Key.NEXT);
             Thread.sleep(6000);
             System.out.println("[mac] " + site[0] + " next " + w.state().replace('\n', '|'));
             shot(dir, site[0] + "2");
+            String title = "";
+            for (int i = 0; i < 20; i++) {
+                String now = w.state().split("\n")[1];
+                if (!now.equals(title)) System.out.println("[mac] " + site[0] + " auto after " + i * 4 + "s: " + now);
+                title = now;
+                Thread.sleep(4000);
+            }
         }
         w.close();
         check(!w.isOpen(), "close");

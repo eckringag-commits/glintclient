@@ -4,6 +4,8 @@ ObjC.import('Cocoa');
 ObjC.import('WebKit');
 ObjC.bindFunction('getppid', ['int', []]);
 
+const ENDED = '\u2060\u2063\u2060';
+
 function run(args) {
     const [address, commandFile, stateFile] = args;
     const parent = $.getppid();
@@ -24,6 +26,26 @@ function run(args) {
     // There is only one window, so links that want a new one open here.
     config.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(
         'window.open = u => { if (u) location.href = u; return window; };', 0, true));
+    // Notices the end of a video. Shorts start over by themselves, so a jump from the end to the start counts too.
+    // The page title carries the news to this script, which then presses the arrow key.
+    config.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(`(() => {
+        const last = new WeakMap();
+        const wait = {until: 0};
+        const over = () => {
+            if (Date.now() < wait.until) return;
+            wait.until = Date.now() + 2500;
+            document.title = '${ENDED}' + document.title.replaceAll('${ENDED}', '');
+        };
+        document.addEventListener('ended', e => { if (e.target.tagName === 'VIDEO') over(); }, true);
+        setInterval(() => {
+            for (const v of document.querySelectorAll('video')) {
+                const before = last.get(v);
+                if (!v.paused && v.duration > 1 && before && before.src === v.currentSrc
+                    && before.time > v.duration - 1.2 && v.currentTime < 1) over();
+                last.set(v, {time: v.currentTime, src: v.currentSrc});
+            }
+        }, 150);
+    })();`, 1, true));
     const web = $.WKWebView.alloc.initWithFrameConfiguration(frame, config);
     web.customUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
     web.allowsBackForwardNavigationGestures = true;
@@ -45,6 +67,16 @@ function run(args) {
         }
     }
 
+    let auto = false;
+    let ended = false;
+    function autoScroll() {
+        const title = ObjC.unwrap(web.title) || '';
+        const now = title.includes(ENDED);
+        if (now && !ended && auto) press('DOWN');
+        ended = now;
+        if (now) web.evaluateJavaScriptCompletionHandler(`document.title = document.title.replaceAll('${ENDED}', '')`, $());
+    }
+
     let done = 0;
     let quit = false;
     function commands() {
@@ -54,6 +86,7 @@ function run(args) {
             const [name, ...rest] = lines[done].split(' ');
             if (name === 'QUIT') quit = true;
             else if (name === 'KEY') press(rest[0]);
+            else if (name === 'AUTO') auto = rest[0] === '1';
             else if (name === 'PLACE') {
                 // The game counts from the top of the main screen, macOS from the bottom.
                 const [x, y, w, h] = rest.map(Number);
@@ -104,7 +137,7 @@ function run(args) {
             else if (type === 12 && Number(event.keyCode) === 61 && (flags & 0x80000)) backToGame(); // right Option
             else app.sendEvent(event);
         }
-        if (++ticks % 2 === 0) commands();
+        if (++ticks % 2 === 0) { commands(); autoScroll(); }
         if (ticks % 15 === 0) state();
     }
     panel.close;

@@ -16,9 +16,9 @@ import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import org.lwjgl.stb.STBVorbis;
+import org.lwjgl.stb.STBVorbisInfo;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.system.libc.LibCStdlib;
 
 /** Reads a sound file as mono samples at 48000 per second, which is what voice chat uses. */
 public final class SoundFile {
@@ -87,20 +87,32 @@ public final class SoundFile {
 
     private static short[] ogg(byte[] file) throws IOException {
         ByteBuffer data = MemoryUtil.memAlloc(file.length);
+        ShortBuffer out = null;
+        long decoder = 0;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             data.put(file).flip();
-            IntBuffer channels = stack.mallocInt(1);
-            IntBuffer rate = stack.mallocInt(1);
-            ShortBuffer out = STBVorbis.stb_vorbis_decode_memory(data, channels, rate);
-            if (out == null) throw new IOException("this ogg file cannot be read");
-            try {
-                short[] samples = new short[Math.min(out.remaining(), rate.get(0) * MAX_SECONDS * channels.get(0))];
-                out.get(samples);
-                return mono(samples, channels.get(0), rate.get(0));
-            } finally {
-                LibCStdlib.free(out);
+            IntBuffer error = stack.mallocInt(1);
+            decoder = STBVorbis.stb_vorbis_open_memory(data, error, null);
+            if (decoder == 0) throw new IOException("this ogg file cannot be read");
+            STBVorbisInfo info = STBVorbis.stb_vorbis_get_info(decoder, STBVorbisInfo.malloc(stack));
+            int channels = info.channels();
+            int rate = info.sample_rate();
+            int frames = Math.min(STBVorbis.stb_vorbis_stream_length_in_samples(decoder), rate * MAX_SECONDS);
+            out = MemoryUtil.memAllocShort(frames * channels);
+            int done = 0;
+            while (done < frames) {
+                out.position(done * channels);
+                int n = STBVorbis.stb_vorbis_get_samples_short_interleaved(decoder, channels, out);
+                if (n == 0) break;
+                done += n;
             }
+            short[] samples = new short[done * channels];
+            out.position(0);
+            out.get(samples);
+            return mono(samples, channels, rate);
         } finally {
+            if (decoder != 0) STBVorbis.stb_vorbis_close(decoder);
+            if (out != null) MemoryUtil.memFree(out);
             MemoryUtil.memFree(data);
         }
     }

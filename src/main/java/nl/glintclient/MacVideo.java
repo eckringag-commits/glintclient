@@ -72,6 +72,11 @@ public final class MacVideo implements VideoPlayer {
     }
 
     @Override
+    public void autoScroll(boolean on) {
+        send("AUTO " + (on ? 1 : 0));
+    }
+
+    @Override
     public int returns() {
         try {
             String[] lines = Files.readString(state).split("\n");

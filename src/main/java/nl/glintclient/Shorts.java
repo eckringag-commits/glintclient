@@ -25,6 +25,8 @@ public final class Shorts {
     private static String placed = "";
     private static int settling;
     private static int returns;
+    /** What the window was last told about auto scroll, or null for nothing yet. */
+    private static Boolean autoSent;
     private static volatile boolean backToGame;
     /** Set when a new window has opened, so the mouse can go there right away. */
     private static volatile boolean opened;
@@ -87,8 +89,9 @@ public final class Shorts {
             String side = Modules.shortsPlace.get();
             // On a Mac these numbers are screen points, which is what the video window uses there.
             var w = mc.getWindow();
+            boolean auto = Modules.shortsAuto.on;
             int[] mac = MediaBridge.mac() ? new int[] {w.getX(), w.getY(), w.getScreenWidth(), w.getScreenHeight()} : null;
-            WORKER.execute(() -> follow(size, side, mac));
+            WORKER.execute(() -> follow(size, side, mac, auto));
         }
     }
 
@@ -110,6 +113,7 @@ public final class Shorts {
             window = w;
             settling = 12;
             returns = 0;
+            autoSent = null;
             opened = true;
             if (MediaBridge.windows()) VideoWindow.focusGame();
         } catch (Exception | LinkageError e) {
@@ -117,12 +121,16 @@ public final class Shorts {
         }
     }
 
-    private static void follow(double size, String side, int[] mac) {
+    private static void follow(double size, String side, int[] mac, boolean auto) {
         if (window == null) return;
         if (!window.isOpen()) {
             window = null;
             closedByUser = true;
             return;
+        }
+        if (autoSent == null || autoSent != auto) {
+            autoSent = auto;
+            window.autoScroll(auto);
         }
         int asked = window.returns();
         if (asked > returns) {
