@@ -71,6 +71,16 @@ public final class MacVideo implements VideoPlayer {
         });
     }
 
+    @Override
+    public int returns() {
+        try {
+            String[] lines = Files.readString(state).split("\n");
+            return Integer.parseInt(lines[lines.length - 1].trim());
+        } catch (IOException | NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** Place on the first line, title of the page on the second; for the test. */
     public String state() throws IOException {
         return Files.readString(state);

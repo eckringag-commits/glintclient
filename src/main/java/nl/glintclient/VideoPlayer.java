@@ -20,5 +20,10 @@ public interface VideoPlayer {
 
     void key(Key key);
 
+    /** Goes up every time the player asks, inside the video window, to go back to the game. */
+    default int returns() {
+        return 0;
+    }
+
     void close() throws InterruptedException;
 }

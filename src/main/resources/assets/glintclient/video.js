@@ -64,11 +64,20 @@ function run(args) {
         }
     }
 
+    // How often you asked to go back to the game.
+    let returns = 0;
+    function backToGame() {
+        returns++;
+        state();
+        const game = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parent);
+        if (!game.isNil()) game.activateWithOptions(2);
+    }
+
     function state() {
         const f = panel.frame;
         const total = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
         const text = [f.origin.x, total - f.origin.y - f.size.height, f.size.width, f.size.height].join(' ')
-            + '\n' + ObjC.unwrap(web.title);
+            + '\n' + ObjC.unwrap(web.title) + '\n' + returns;
         $(text).writeToFileAtomicallyEncodingError(stateFile, true, 4, null);
     }
 
@@ -81,7 +90,11 @@ function run(args) {
             // There is no menu bar, so copy and paste are handled here (for logging in).
             const action = event.type === 10 && (event.modifierFlags & 0x100000)
                 && shortcuts[ObjC.unwrap(event.charactersIgnoringModifiers)];
-            if (action) app.sendActionToFrom(action, $(), $()); else app.sendEvent(event);
+            // Otherwise the first click would only select the window.
+            if (event.type === 1 && !panel.isKeyWindow) panel.makeKeyWindow;
+            if (action) app.sendActionToFrom(action, $(), $());
+            else if (event.type === 12 && event.keyCode === 61 && (event.modifierFlags & 0x80000)) backToGame(); // right Option
+            else app.sendEvent(event);
         }
         if (++ticks % 2 === 0) commands();
         if (ticks % 15 === 0) state();

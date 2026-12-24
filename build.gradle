@@ -56,6 +56,7 @@ tasks.register('gametestJar', net.fabricmc.loom.task.RemapJarTask) {
 tasks.register('testRealJar', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
     mods.from configurations.productionRuntimeMods, tasks.named('gametestJar')
     jvmArgs.add '-Dfabric.client.gametest'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs.add '-XstartOnFirstThread'
     runDir = layout.projectDirectory.dir('build/run/realJar')
 }
 

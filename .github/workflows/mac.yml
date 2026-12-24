@@ -21,9 +21,10 @@ jobs:
         with:
           gradle-version: 9.2.1
       - name: Real game with the video window
-        timeout-minutes: 9
+        timeout-minutes: 7
         run: |
           mkdir -p build/mac
+          (sleep 150; P=$(pgrep -f KnotClient | tail -1); [ -n "$P" ] && jstack $P | grep -A22 -E '^"(Render thread|main|Test thread)') &
           GLINT_SHORTS=$PWD/build/mac gradle testRealJar
       - run: gradle macCheck
         if: always()

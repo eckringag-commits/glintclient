@@ -140,7 +140,7 @@ public record SongArt(BufferedImage card, BufferedImage cover, int accent) {
 
         BufferedImage out = new BufferedImage(w + m * 2, h + m * 2, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = smooth(out);
-        g.setColor(new Color(0, 0, 0, 9));
+        g.setColor(new Color(0, 0, 0, 5));
         for (int i = 0; i < m; i++) {
             int grow = m - i;
             g.fill(new RoundRectangle2D.Double(m - grow, m - grow, w + grow * 2, h + grow * 2, r + grow * 2, r + grow * 2));

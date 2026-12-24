@@ -24,6 +24,10 @@ public final class Shorts {
     /** Last place we chose; the window is only moved when this changes, so you can also drag it yourself. */
     private static String placed = "";
     private static int settling;
+    private static int returns;
+    private static volatile boolean backToGame;
+    /** Set when a new window has opened, so the mouse can go there right away. */
+    private static volatile boolean opened;
 
     public static void tick(Minecraft mc) {
         if (failure != null) {
@@ -56,7 +60,19 @@ public final class Shorts {
             if (wanted != null) Access.message("Press " + ShortsScreen.keyName() + " to use your mouse in the video");
             WORKER.execute(() -> change(wanted));
         }
-        if (wanted == null) return;
+        if (wanted == null) {
+            opened = false;
+            return;
+        }
+        // The first thing you need is often a click, for the cookie question or to log in.
+        if (opened && mc.screen == null && mc.player != null) {
+            opened = false;
+            mc.setScreen(new ShortsScreen());
+        }
+        if (backToGame) {
+            backToGame = false;
+            if (mc.screen instanceof ShortsScreen) mc.setScreen(null);
+        }
         if (mc.screen == null && mc.player != null && Modules.shortsMouse.pressed()) {
             mc.setScreen(new ShortsScreen());
         }
@@ -66,7 +82,7 @@ public final class Shorts {
             if (Modules.shortsPause.pressed()) key(wanted.equals("TikTok") ? VideoPlayer.Key.SPACE : VideoPlayer.Key.K);
             if (Modules.shortsMute.pressed()) key(VideoPlayer.Key.M);
         }
-        if (ticks++ % 10 == 0) {
+        if (ticks++ % 5 == 0) {
             double size = Modules.shortsSize.get() / 100;
             String side = Modules.shortsPlace.get();
             // On a Mac these numbers are screen points, which is what the video window uses there.
@@ -92,7 +108,9 @@ public final class Shorts {
             w.open(site.equals("TikTok") ? "https://www.tiktok.com/foryou" : "https://www.youtube.com/shorts",
                     Config.dir().resolve("browser"));
             window = w;
-            settling = 6;
+            settling = 12;
+            returns = 0;
+            opened = true;
             if (MediaBridge.windows()) VideoWindow.focusGame();
         } catch (Exception | LinkageError e) {
             failure = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -105,6 +123,11 @@ public final class Shorts {
             window = null;
             closedByUser = true;
             return;
+        }
+        int asked = window.returns();
+        if (asked > returns) {
+            returns = asked;
+            backToGame = true;
         }
         int[] game = mac != null ? mac : VideoWindow.gameArea();
         if (game == null) return;

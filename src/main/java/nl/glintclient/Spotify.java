@@ -151,7 +151,7 @@ public final class Spotify {
             running(g, font, title + (artist.isEmpty() ? "" : " \u00a77" + artist), left, 6, right - 16, 0xFFFFFFFF);
         } else {
             running(g, font, title, left, 7, right - 16, 0xFFFFFFFF);
-            String clock = song != null && song.duration() > 0 ? time(song.now()) + " / " + time(song.duration()) : "";
+            String clock = song != null && song.duration() > 0 ? time(song.now()) : "";
             running(g, font, artist, left, 18, right - font.width(clock) - (clock.isEmpty() ? 0 : 6), 0xFFC9C9D2);
             g.drawString(font, clock, right - font.width(clock), 18, 0xFF9A9AA6, false);
         }

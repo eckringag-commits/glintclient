@@ -51,6 +51,10 @@ public final class MacCheck {
             e.close();
         });
         server.start();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            e.printStackTrace();
+            Runtime.getRuntime().halt(1);
+        });
 
         MacVideo w = new MacVideo();
         w.open("http://127.0.0.1:" + server.getAddress().getPort() + "/", dir);
