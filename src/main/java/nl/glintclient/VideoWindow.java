@@ -20,14 +20,14 @@ import java.util.Set;
  * A small window of the Edge, Chrome or Brave that is already installed, always on top. It has its own profile,
  * so you log in there once and your normal browser is left alone. Windows only; call it from one thread.
  */
-public final class VideoWindow {
+public final class VideoWindow implements VideoPlayer {
     private static final int WM_CLOSE = 0x0010;
     private static final int WM_KEYDOWN = 0x0100;
     private static final int WM_KEYUP = 0x0101;
     private static final HWND TOPMOST = new HWND(Pointer.createConstant(-1L));
-    public static final int SPACE = 0x20;
-    public static final int UP = 0x26;
-    public static final int DOWN = 0x28;
+    private static final int SPACE = 0x20;
+    private static final int UP = 0x26;
+    private static final int DOWN = 0x28;
 
     private Process process;
     private HWND window;
@@ -43,6 +43,7 @@ public final class VideoWindow {
         return null;
     }
 
+    @Override
     public void open(String url, Path profile) throws IOException, InterruptedException {
         close();
         Path browser = browser();
@@ -96,10 +97,12 @@ public final class VideoWindow {
         if (game != null) User32.INSTANCE.SetForegroundWindow(game);
     }
 
+    @Override
     public boolean isOpen() {
         return window != null && User32.INSTANCE.IsWindow(window);
     }
 
+    @Override
     public void place(int x, int y, int width, int height) {
         if (isOpen()) {
             User32.INSTANCE.SetWindowPos(window, TOPMOST, x, y, width, height, WinUser.SWP_NOACTIVATE | WinUser.SWP_SHOWWINDOW);
@@ -123,8 +126,16 @@ public final class VideoWindow {
     }
 
     /** Presses a key in the video window, without taking the focus away from the game. */
-    public void key(int code) {
+    @Override
+    public void key(Key key) {
         if (!isOpen()) return;
+        int code = switch (key) {
+            case NEXT -> DOWN;
+            case PREVIOUS -> UP;
+            case SPACE -> SPACE;
+            case K -> 'K';
+            case M -> 'M';
+        };
         HWND[] target = {window};
         User32.INSTANCE.EnumChildWindows(window, (h, data) -> {
             if (!className(h).equals("Chrome_RenderWidgetHostHWND")) return true;
@@ -137,6 +148,7 @@ public final class VideoWindow {
         User32.INSTANCE.PostMessage(target[0], WM_KEYUP, new WPARAM(code), new LPARAM(1 | scan | extended | 0xC0000000L));
     }
 
+    @Override
     public void close() throws InterruptedException {
         if (isOpen()) User32.INSTANCE.PostMessage(window, WM_CLOSE, new WPARAM(0), new LPARAM(0));
         window = null;

@@ -13,7 +13,7 @@ public final class Shorts {
         t.setDaemon(true);
         return t;
     });
-    private static VideoWindow window;
+    private static VideoPlayer window;
     private static String openSite;
     private static int ticks;
     private static volatile String failure;
@@ -33,11 +33,11 @@ public final class Shorts {
             Modules.SHORTS.enabled = false;
         }
         String wanted = Modules.SHORTS.enabled ? Modules.shortsSite.get() : null;
-        if (wanted != null && !MediaBridge.windows()) {
-            failure = "this only works on Windows";
+        if (wanted != null && !MediaBridge.windows() && !MediaBridge.mac()) {
+            failure = "this only works on Windows and Mac";
             return;
         }
-        if (wanted != null && mc.getWindow().isFullscreen()) {
+        if (wanted != null && MediaBridge.windows() && mc.getWindow().isFullscreen()) {
             // Real fullscreen hides every other window.
             mc.getWindow().toggleFullScreen();
             Access.message("Fullscreen is off, otherwise you cannot see the video");
@@ -48,19 +48,22 @@ public final class Shorts {
         }
         if (wanted == null) return;
         if (mc.screen == null) {
-            if (Modules.shortsNext.pressed()) key(VideoWindow.DOWN);
-            if (Modules.shortsPrevious.pressed()) key(VideoWindow.UP);
-            if (Modules.shortsPause.pressed()) key(wanted.equals("TikTok") ? VideoWindow.SPACE : 'K');
-            if (Modules.shortsMute.pressed()) key('M');
+            if (Modules.shortsNext.pressed()) key(VideoPlayer.Key.NEXT);
+            if (Modules.shortsPrevious.pressed()) key(VideoPlayer.Key.PREVIOUS);
+            if (Modules.shortsPause.pressed()) key(wanted.equals("TikTok") ? VideoPlayer.Key.SPACE : VideoPlayer.Key.K);
+            if (Modules.shortsMute.pressed()) key(VideoPlayer.Key.M);
         }
         if (ticks++ % 10 == 0) {
             double size = Modules.shortsSize.get() / 100;
             String side = Modules.shortsPlace.get();
-            WORKER.execute(() -> follow(size, side));
+            // On a Mac these numbers are screen points, which is what the video window uses there.
+            var w = mc.getWindow();
+            int[] mac = MediaBridge.mac() ? new int[] {w.getX(), w.getY(), w.getScreenWidth(), w.getScreenHeight()} : null;
+            WORKER.execute(() -> follow(size, side, mac));
         }
     }
 
-    private static void key(int code) {
+    private static void key(VideoPlayer.Key code) {
         WORKER.execute(() -> {
             if (window != null) window.key(code);
         });
@@ -72,25 +75,25 @@ public final class Shorts {
             window = null;
             placed = "";
             if (site == null) return;
-            VideoWindow w = new VideoWindow();
+            VideoPlayer w = VideoPlayer.create();
             w.open(site.equals("TikTok") ? "https://www.tiktok.com/foryou" : "https://www.youtube.com/shorts",
                     Config.dir().resolve("browser"));
             window = w;
             settling = 6;
-            VideoWindow.focusGame();
+            if (MediaBridge.windows()) VideoWindow.focusGame();
         } catch (Exception | LinkageError e) {
             failure = e.getMessage();
         }
     }
 
-    private static void follow(double size, String side) {
+    private static void follow(double size, String side, int[] mac) {
         if (window == null) return;
         if (!window.isOpen()) {
             window = null;
             closedByUser = true;
             return;
         }
-        int[] game = VideoWindow.gameArea();
+        int[] game = mac != null ? mac : VideoWindow.gameArea();
         if (game == null) return;
         String key = Arrays.toString(game) + size + side;
         // The browser picks a place of its own while it starts, so insist for a few seconds.

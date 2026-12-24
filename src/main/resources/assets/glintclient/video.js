@@ -1,0 +1,90 @@
+// A small video window for Glint Client on a Mac. It floats above the game, also in fullscreen. Run by osascript.
+// Arguments: address, file with commands, file for the state. The game adds one command per line to the first file.
+ObjC.import('Cocoa');
+ObjC.import('WebKit');
+ObjC.bindFunction('getppid', ['int', []]);
+
+function run(args) {
+    const [address, commandFile, stateFile] = args;
+    const parent = $.getppid();
+    const app = $.NSApplication.sharedApplication;
+    app.setActivationPolicy(1); // no icon in the Dock
+
+    const frame = $.NSMakeRect(100, 100, 400, 640);
+    // Titled, closable, resizable, and it does not pull the focus away from the game.
+    const panel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(frame, 1 | 2 | 8 | 128, 2, false);
+    panel.title = 'Glint Shorts';
+    panel.level = 1000;
+    panel.hidesOnDeactivate = false;
+    panel.releasedWhenClosed = false;
+    panel.collectionBehavior = 1 | 256; // on every desktop and above fullscreen apps
+
+    const config = $.WKWebViewConfiguration.alloc.init;
+    config.mediaTypesRequiringUserActionForPlayback = 0;
+    // There is only one window, so links that want a new one open here.
+    config.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(
+        'window.open = u => { if (u) location.href = u; return window; };', 0, true));
+    const web = $.WKWebView.alloc.initWithFrameConfiguration(frame, config);
+    web.customUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
+    web.allowsBackForwardNavigationGestures = true;
+    panel.contentView = web;
+    web.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(address)));
+    panel.orderFrontRegardless;
+    panel.makeFirstResponder(web);
+
+    const keys = { DOWN: [125, 0xF701], UP: [126, 0xF700], SPACE: [49, 32], K: [40, 107], M: [46, 109] };
+    function press(name) {
+        const [code, char] = keys[name];
+        const text = String.fromCharCode(char);
+        panel.makeFirstResponder(web);
+        for (const type of [10, 11]) { // down, up
+            const event = $.NSEvent.keyEventWithTypeLocationModifierFlagsTimestampWindowNumberContextCharactersCharactersIgnoringModifiersIsARepeatKeyCode(
+                type, $.NSMakePoint(0, 0), char > 0xF000 ? 0xA00000 : 0, $.NSProcessInfo.processInfo.systemUptime,
+                panel.windowNumber, $(), text, text, false, code);
+            if (type === 10) web.keyDown(event); else web.keyUp(event);
+        }
+    }
+
+    let done = 0;
+    let quit = false;
+    function commands() {
+        const text = ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(commandFile, 4, null)) || '';
+        const lines = text.split('\n').slice(0, -1); // the last part may not be complete yet
+        for (; done < lines.length; done++) {
+            const [name, ...rest] = lines[done].split(' ');
+            if (name === 'QUIT') quit = true;
+            else if (name === 'KEY') press(rest[0]);
+            else if (name === 'PLACE') {
+                // The game counts from the top of the main screen, macOS from the bottom.
+                const [x, y, w, h] = rest.map(Number);
+                const total = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
+                panel.setFrameDisplay($.NSMakeRect(x, total - y - h, w, h), true);
+                panel.orderFrontRegardless;
+            }
+        }
+    }
+
+    function state() {
+        const f = panel.frame;
+        const total = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
+        const text = [f.origin.x, total - f.origin.y - f.size.height, f.size.width, f.size.height].join(' ')
+            + '\n' + ObjC.unwrap(web.title);
+        $(text).writeToFileAtomicallyEncodingError(stateFile, true, 4, null);
+    }
+
+    const shortcuts = { v: 'paste:', c: 'copy:', x: 'cut:', a: 'selectAll:' };
+    let ticks = 0;
+    while (!quit && panel.isVisible && $.getppid() === parent) {
+        const event = app.nextEventMatchingMaskUntilDateInModeDequeue($.NSUIntegerMax,
+            $.NSDate.dateWithTimeIntervalSinceNow(0.04), $.NSDefaultRunLoopMode, true);
+        if (!event.isNil()) {
+            // There is no menu bar, so copy and paste are handled here (for logging in).
+            const action = event.type === 10 && (event.modifierFlags & 0x100000)
+                && shortcuts[ObjC.unwrap(event.charactersIgnoringModifiers)];
+            if (action) app.sendActionToFrom(action, $(), $()); else app.sendEvent(event);
+        }
+        if (++ticks % 2 === 0) commands();
+        if (ticks % 15 === 0) state();
+    }
+    panel.close;
+}

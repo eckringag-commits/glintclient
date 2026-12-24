@@ -128,7 +128,7 @@ public final class Modules {
     public static final Setting.Key spotifyNext = new Setting.Key("Next song", GLFW.GLFW_KEY_PAGE_DOWN);
     public static final Setting.Key spotifyPrevious = new Setting.Key("Previous song", GLFW.GLFW_KEY_PAGE_UP);
     public static final Module SPOTIFY = new Module("Media", "Spotify", false,
-            "Shows the song from your Spotify app, with the account you use there. Windows only.",
+            "Shows the song from your Spotify app, with the account you use there. Windows and Mac.",
             spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
 
     public static final Choice shortsSite = new Choice("Site", "YouTube Shorts", "TikTok");
@@ -140,7 +140,7 @@ public final class Modules {
     public static final Setting.Key shortsPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_LEFT);
     public static final Setting.Key shortsMute = new Setting.Key("Sound on / off", GLFW.GLFW_KEY_RIGHT);
     public static final Module SHORTS = new Module("Media", "Shorts", false,
-            "Videos in a window on top of the game. Click it to log in. Windows only, no fullscreen.",
+            "Videos in a window on top of the game. Click it to log in. Windows and Mac.",
             shortsSite, shortsPlace, shortsSize, shortsNext, shortsPrevious, shortsPause, shortsMute);
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,

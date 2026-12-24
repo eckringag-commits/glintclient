@@ -12,7 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Base64;
 
-/** Runs media.ps1 and keeps the latest song. Knows nothing about Minecraft, so it can be tested on its own. */
+/** Runs media.ps1 (Windows) or media.js (Mac) and keeps the latest song. Knows nothing about Minecraft, so it can be tested on its own. */
 public final class MediaBridge {
     public record Song(String title, String artist, boolean playing, double position, double duration, long received) {
         /** Position right now, also between two updates. */
@@ -23,6 +23,7 @@ public final class MediaBridge {
     }
 
     private Process process;
+    private String coverUrl = "";
     public volatile Song song;
     /** Image file of the cover; an empty array means there is none. Replaced as a whole on every change. */
     public volatile byte[] cover = new byte[0];
@@ -32,11 +33,24 @@ public final class MediaBridge {
         return System.getProperty("os.name", "").startsWith("Windows");
     }
 
+    public static boolean mac() {
+        return System.getProperty("os.name", "").startsWith("Mac");
+    }
+
     public synchronized void start(Path folder, String source) {
         if (process != null) return;
         error = null;
+        if (mac()) {
+            try {
+                Path file = MacVideo.script(folder, "media.js");
+                launch(new ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", file.toString(), source));
+            } catch (IOException e) {
+                error = "Could not start the Spotify link: " + e.getMessage();
+            }
+            return;
+        }
         if (!windows()) {
-            error = "Spotify only works on Windows";
+            error = "Spotify only works on Windows and Mac";
             return;
         }
         try (InputStream script = MediaBridge.class.getResourceAsStream("/assets/glintclient/media.ps1")) {
@@ -44,16 +58,19 @@ public final class MediaBridge {
             Path file = folder.resolve("media.ps1");
             Files.copy(script, file, StandardCopyOption.REPLACE_EXISTING);
             String root = System.getenv("SystemRoot");
-            process = new ProcessBuilder(root + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile",
-                    "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file.toAbsolutePath().toString(), source)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            Process started = process;
-            Thread reader = new Thread(() -> read(started), "Glint Client media");
-            reader.setDaemon(true);
-            reader.start();
+            launch(new ProcessBuilder(root + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile",
+                    "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file.toAbsolutePath().toString(), source));
         } catch (IOException e) {
             error = "Could not start the Spotify link: " + e.getMessage();
         }
+    }
+
+    private void launch(ProcessBuilder builder) throws IOException {
+        process = builder.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        Process started = process;
+        Thread reader = new Thread(() -> read(started), "Glint Client media");
+        reader.setDaemon(true);
+        reader.start();
     }
 
     private void read(Process from) {
@@ -77,17 +94,52 @@ public final class MediaBridge {
             error = o.get("error").getAsString();
         } else if (o.has("none")) {
             song = null;
+            error = o.has("hint") ? o.get("hint").getAsString() : null;
         } else {
             if (o.has("artError")) System.err.println("[Glint Client] No cover: " + o.get("artError").getAsString());
             if (o.has("art")) cover = Base64.getDecoder().decode(o.get("art").getAsString());
+            if (o.has("artUrl") && !o.get("artUrl").getAsString().equals(coverUrl)) {
+                coverUrl = o.get("artUrl").getAsString();
+                cover = download(coverUrl);
+            }
             song = new Song(o.get("title").getAsString(), o.get("artist").getAsString(), o.get("playing").getAsBoolean(),
                     o.get("position").getAsDouble(), o.get("duration").getAsDouble(), System.nanoTime());
+        }
+    }
+
+    private static byte[] download(String url) {
+        // Only the picture servers of Spotify itself.
+        if (!url.matches("https://[a-z0-9.-]+\\.(scdn\\.co|spotifycdn\\.com)/.*")) return new byte[0];
+        try {
+            var connection = java.net.URI.create(url).toURL().openConnection();
+            connection.setConnectTimeout(4000);
+            connection.setReadTimeout(4000);
+            try (InputStream in = connection.getInputStream()) {
+                return in.readNBytes(5_000_000);
+            }
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Glint Client] No cover: " + e);
+            return new byte[0];
         }
     }
 
     /** NEXT, PREV or PLAYPAUSE. */
     public synchronized void command(String command) {
         if (process == null) return;
+        if (mac()) {
+            String action = switch (command) {
+                case "NEXT" -> "next track";
+                case "PREV" -> "previous track";
+                default -> "playpause";
+            };
+            try {
+                new ProcessBuilder("/usr/bin/osascript", "-e", "tell application id \"com.spotify.client\" to " + action)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            } catch (IOException e) {
+                System.err.println("[Glint Client] Media command failed: " + e);
+            }
+            return;
+        }
         try {
             process.getOutputStream().write((command + "\n").getBytes(StandardCharsets.UTF_8));
             process.getOutputStream().flush();

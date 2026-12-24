@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
 import nl.glintclient.MediaBridge;
+import nl.glintclient.VideoPlayer;
 import nl.glintclient.VideoWindow;
 
 /** Tries the video window and the media link on a real Windows, without Minecraft: gradle windowsCheck */
@@ -54,11 +55,11 @@ public final class WindowsCheck {
         System.out.println("[win] browser " + VideoWindow.browser());
         System.out.println("[win] area " + Arrays.toString(w.area()) + ", on top " + w.onTop() + ", title " + w.title());
         check(w.onTop() && Arrays.equals(w.area(), new int[] {100, 80, 420, 640}), "place");
-        w.key(VideoWindow.DOWN);
-        w.key(VideoWindow.UP);
-        w.key('K');
-        w.key('M');
-        w.key(VideoWindow.SPACE);
+        w.key(VideoPlayer.Key.NEXT);
+        w.key(VideoPlayer.Key.PREVIOUS);
+        w.key(VideoPlayer.Key.K);
+        w.key(VideoPlayer.Key.M);
+        w.key(VideoPlayer.Key.SPACE);
         Thread.sleep(1500);
         System.out.println("[win] keys: " + w.title());
         check(w.title().contains("ArrowDown ArrowUp KeyK KeyM Space"), "keys do not arrive");
@@ -87,7 +88,7 @@ public final class WindowsCheck {
             Thread.sleep(12000);
             System.out.println("[win] " + site[0] + " title: " + w.title());
             shot(dir, site[0] + "1");
-            w.key(VideoWindow.DOWN);
+            w.key(VideoPlayer.Key.NEXT);
             Thread.sleep(6000);
             shot(dir, site[0] + "2");
         }

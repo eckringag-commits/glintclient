@@ -2,7 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.4.0'
+version = '1.4.1'
 group = 'nl.glintclient'
 
 // Starts a real Minecraft and tries every feature: gradle runClientGameTest
@@ -57,6 +57,12 @@ tasks.register('testRealJar', net.fabricmc.loom.task.prod.ClientProductionRunTas
     mods.from configurations.productionRuntimeMods, tasks.named('gametestJar')
     jvmArgs.add '-Dfabric.client.gametest'
     runDir = layout.projectDirectory.dir('build/run/realJar')
+}
+
+// Tries the parts that talk to macOS: gradle macCheck
+tasks.register('macCheck', JavaExec) {
+    classpath = sourceSets.gametest.runtimeClasspath
+    mainClass = 'nl.glintclient.test.MacCheck'
 }
 
 // Tries the parts that talk to Windows: gradle windowsCheck
