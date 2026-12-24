@@ -1,14 +1,11 @@
 name: mac
-on: [push, workflow_dispatch]
+# Started by hand, because Macs are often busy at GitHub.
+on: workflow_dispatch
 permissions:
   contents: write
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-26-intel, macos-14, macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -26,4 +23,4 @@ jobs:
         run: |
           cd build/mac && mkdir shots && cp *.png shots/ && cd shots && git init -q -b dev-mac && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Mac screenshots"
-          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dev-mac:dev-mac-${{ matrix.os }}
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dev-mac
