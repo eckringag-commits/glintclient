@@ -165,6 +165,39 @@ public abstract class Setting {
         }
     }
 
+    /** A key for one action of a module. */
+    public static final class Key extends Setting {
+        /** GLFW key code, or -1 for none. */
+        public int key;
+        private boolean down;
+        private boolean pressed;
+
+        public Key(String name, int key) {
+            super(name);
+            this.key = key;
+        }
+
+        /** Called once per tick, also in menus, so a key that is held there does not count later. */
+        public void update(boolean isDown) {
+            pressed = isDown && !down;
+            down = isDown;
+        }
+
+        public boolean pressed() {
+            return pressed;
+        }
+
+        @Override
+        public JsonElement save() {
+            return new JsonPrimitive(key);
+        }
+
+        @Override
+        public void load(JsonElement json) {
+            key = json.getAsInt();
+        }
+    }
+
     public static final class Action extends Setting {
         public final Runnable run;
 

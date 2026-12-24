@@ -2,6 +2,7 @@ package nl.glintclient;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -17,6 +18,7 @@ public final class GlintClient implements ClientModInitializer {
     public void onInitializeClient() {
         Config.load();
         Modules.FREECAM.enabled = false;
+        Modules.SHORTS.enabled = false;
         Skies.scan();
 
         KeyMapping.Category category = KeyMapping.Category.register(
@@ -35,6 +37,9 @@ public final class GlintClient implements ClientModInitializer {
                     Config.save();
                 }
                 m.wasDown = down;
+                for (Setting s : m.settings) {
+                    if (s instanceof Setting.Key k) k.update(k.key != -1 && InputConstants.isKeyDown(mc.getWindow(), k.key));
+                }
             }
             Access.tick(mc);
             Freecam.tick(mc);
@@ -44,6 +49,12 @@ public final class GlintClient implements ClientModInitializer {
             Skies.tick();
             Cosmetics.tick(mc);
             Waypoints.tick(mc);
+            Spotify.tick(mc);
+            Shorts.tick(mc);
+        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+            Spotify.BRIDGE.stop();
+            Shorts.stop();
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glintclient", "hud"), Hud::render);

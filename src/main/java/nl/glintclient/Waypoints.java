@@ -230,7 +230,7 @@ public final class Waypoints {
             }
         }
         if (FlyTo.goal() != null) {
-            g.drawCenteredString(font, "Flying... sneak to stop", g.guiWidth() / 2, 40, 0xFFFFFFFF);
+            g.drawCenteredString(font, "Flying... sneak to stop", g.guiWidth() / 2, 40 + Spotify.topSpace(), 0xFFFFFFFF);
         }
         if (target == null) return;
 
@@ -239,7 +239,7 @@ public final class Waypoints {
                 : target.name + " \u00a77is in " + target.dimension.replace("minecraft:", "");
         int half = font.width(text) / 2 + 14;
         int cx = g.guiWidth() / 2;
-        int top = 18;
+        int top = 18 + Spotify.topSpace();
         Draw.rounded(g, cx - half, top, half * 2, 18, 4, 0xB0101018);
         g.drawString(font, text, cx - half + 21, top + 5, 0xFFFFFFFF);
         if (here) {

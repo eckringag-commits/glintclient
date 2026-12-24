@@ -62,6 +62,8 @@ public final class ClickGui extends ScaledScreen {
     private Setting.Slider sliding;
     private Setting.Text typing;
     private boolean binding;
+    /** The action key that is being changed, or null for the key of the module itself. */
+    private Setting.Key bindingKey;
     private Panel dragging;
     private double dragX;
     private double dragY;
@@ -336,9 +338,7 @@ public final class ClickGui extends ScaledScreen {
             g.drawString(font, fit(name, row.setting instanceof Setting.Toggle ? w - 30 : CONTROL - 8), x + 4, y + 4, 0xFFD8D8D8);
         }
         if (row.bind) {
-            String key = binding ? "Press a key..." : open.key == -1 ? "None"
-                    : InputConstants.Type.KEYSYM.getOrCreate(open.key).getDisplayName().getString();
-            box(g, control, y, right - control, fit(key, right - control - 8), binding);
+            keyBox(g, control, y, right - control, open.key, binding && bindingKey == null);
             return;
         }
         switch (row.setting) {
@@ -365,6 +365,7 @@ public final class ClickGui extends ScaledScreen {
                 g.drawString(font, value.isEmpty() && !active ? "click to type" : value, control + 5, y + 4,
                         value.isEmpty() ? 0xFF6E6E6E : TEXT);
             }
+            case Setting.Key key -> keyBox(g, control, y, right - control, key.key, binding && bindingKey == key);
             case Setting.Action action -> {
                 g.fill(x + 4, y + 1, x + w - 4, y + 15, over ? accent(1) : 0xFF3C3C3C);
                 g.fill(x + 5, y + 2, x + w - 5, y + 14, over ? 0xFF303030 : 0xFF242424);
@@ -379,6 +380,12 @@ public final class ClickGui extends ScaledScreen {
             default -> {
             }
         }
+    }
+
+    private void keyBox(GuiGraphics g, int x, int y, int w, int key, boolean active) {
+        String text = active ? "Press a key..." : key == -1 ? "None"
+                : InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        box(g, x, y, w, fit(text, w - 8), active);
     }
 
     private void box(GuiGraphics g, int x, int y, int w, String text, boolean active) {
@@ -467,6 +474,7 @@ public final class ClickGui extends ScaledScreen {
         int right = x + w - 4;
         if (row.bind) {
             binding = true;
+            bindingKey = null;
             return;
         }
         boolean changed = true;
@@ -491,14 +499,19 @@ public final class ClickGui extends ScaledScreen {
                 }
             }
             case Setting.Text text -> typing = text;
+            case Setting.Key key -> {
+                changed = false;
+                binding = true;
+                bindingKey = key;
+            }
             case Setting.Action action -> {
                 changed = false;
                 action.run.run();
             }
             default -> changed = false;
         }
-        // Changing something means you want to see it. Freecam would move your view at once, so not that one.
-        if (changed && open != null && open != Modules.FREECAM) open.enabled = true;
+        // Changing something means you want to see it. Not for things that take over your view at once.
+        if (changed && open != null && open != Modules.FREECAM && open != Modules.SHORTS) open.enabled = true;
     }
 
     private void slide(double mx) {
@@ -554,8 +567,11 @@ public final class ClickGui extends ScaledScreen {
             return true;
         }
         if (binding) {
-            if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) open.key = -1;
-            else if (key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_RIGHT_SHIFT && key != -1) open.key = key;
+            int chosen = bindingKey == null ? open.key : bindingKey.key;
+            if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) chosen = -1;
+            else if (key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_RIGHT_SHIFT && key != -1) chosen = key;
+            if (bindingKey == null) open.key = chosen;
+            else bindingKey.key = chosen;
             // Otherwise the module toggles as soon as the menu closes.
             open.wasDown = true;
             binding = false;

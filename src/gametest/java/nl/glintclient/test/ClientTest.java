@@ -178,6 +178,27 @@ public final class ClientTest implements FabricClientGameTest {
                 check(!mc.player.getAbilities().mayfly, "still able to fly in survival");
             });
 
+            // Spotify display with a made-up song; the link itself only exists on Windows.
+            c.runOnClient(mc -> {
+                Waypoints.target = Waypoints.ALL.get(0);
+                Modules.SPOTIFY.enabled = true;
+            });
+            c.waitTicks(3);
+            c.takeScreenshot("spotify-none");
+            java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+            try {
+                BufferedImage cover = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
+                for (int i = 0; i < 90000; i++) cover.setRGB(i % 300, i / 300, java.awt.Color.HSBtoRGB(i / 90000f, 0.8f, 0.9f));
+                ImageIO.write(cover, "png", png);
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            nl.glintclient.Spotify.BRIDGE.cover = png.toByteArray();
+            nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("A very long example song title", "Example Artist",
+                    true, 75, 200, System.nanoTime());
+            c.waitTicks(5);
+            c.takeScreenshot("spotify");
+
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
             c.waitForScreen(ClickGui.class);
@@ -209,7 +230,7 @@ public final class ClientTest implements FabricClientGameTest {
             c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             c.waitTicks(2);
             check(opened(c) == null, "escape goes back");
-            for (Module m : new Module[] {Modules.BLOCK_ESP, Modules.WAYPOINTS}) {
+            for (Module m : new Module[] {Modules.BLOCK_ESP, Modules.WAYPOINTS, Modules.SHORTS}) {
                 c.runOnClient(mc -> ((ClickGui) mc.screen).open(m));
                 c.waitTicks(12);
                 c.takeScreenshot("gui-" + m.name);

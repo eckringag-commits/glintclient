@@ -16,9 +16,10 @@ public final class Hud {
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
+        Spotify.render(g, mc.font);
         Waypoints.renderHud(g, mc);
         if (Freecam.active()) {
-            g.drawCenteredString(mc.font, "Freecam", g.guiWidth() / 2, 4, 0xFF000000 | Colors.theme(0));
+            g.drawCenteredString(mc.font, "Freecam", g.guiWidth() / 2, 4 + Spotify.topSpace(), 0xFF000000 | Colors.theme(0));
         }
         for (String position : Modules.listPosition.options()) {
             List<Line> lines = new ArrayList<>();

@@ -2,13 +2,14 @@ package nl.glintclient;
 
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 import nl.glintclient.Setting.Action;
 import nl.glintclient.Setting.Choice;
 import nl.glintclient.Setting.Slider;
 import nl.glintclient.Setting.Toggle;
 
 public final class Modules {
-    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD"};
+    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD", "Media"};
     private static final String[] POSITIONS =
             {"Top Left", "Middle Left", "Bottom Left", "Top Right", "Middle Right", "Bottom Right"};
 
@@ -120,6 +121,28 @@ public final class Modules {
             "Color and size of the menu.", themeColor, themeSize,
             new Action("Reset windows", ClickGui::resetPanels));
 
+    // Media
+    public static final Choice spotifyPlace = new Choice("Position", "Top Center", "Top Left", "Top Right");
+    public static final Toggle spotifyHide = new Toggle("Hide when paused", false);
+    public static final Setting.Key spotifyPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_HOME);
+    public static final Setting.Key spotifyNext = new Setting.Key("Next song", GLFW.GLFW_KEY_PAGE_DOWN);
+    public static final Setting.Key spotifyPrevious = new Setting.Key("Previous song", GLFW.GLFW_KEY_PAGE_UP);
+    public static final Module SPOTIFY = new Module("Media", "Spotify", false,
+            "Shows the song from your Spotify app, with the account you use there. Windows only.",
+            spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
+
+    public static final Choice shortsSite = new Choice("Site", "YouTube Shorts", "TikTok");
+    public static final Choice shortsPlace = new Choice("Position", "Middle Right", "Middle Left", "Top Right", "Top Left",
+            "Bottom Right", "Bottom Left");
+    public static final Slider shortsSize = new Slider("Size", 40, 100, 5, 65, "%");
+    public static final Setting.Key shortsNext = new Setting.Key("Next video", GLFW.GLFW_KEY_DOWN);
+    public static final Setting.Key shortsPrevious = new Setting.Key("Previous video", GLFW.GLFW_KEY_UP);
+    public static final Setting.Key shortsPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_LEFT);
+    public static final Setting.Key shortsMute = new Setting.Key("Sound on / off", GLFW.GLFW_KEY_RIGHT);
+    public static final Module SHORTS = new Module("Media", "Shorts", false,
+            "A video window on top of the game. Log in there yourself, once. Windows only, not in fullscreen.",
+            shortsSite, shortsPlace, shortsSize, shortsNext, shortsPrevious, shortsPause, shortsMute);
+
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
-            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME);
+            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS);
 }
