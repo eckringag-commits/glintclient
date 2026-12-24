@@ -1,6 +1,5 @@
 package nl.glintclient;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -14,7 +13,7 @@ public final class ShortsScreen extends Screen {
 
     static String keyName() {
         int key = Modules.shortsMouse.key;
-        return key == -1 ? "Esc" : InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        return key == -1 ? "Esc" : Setting.Key.name(key);
     }
 
     @Override

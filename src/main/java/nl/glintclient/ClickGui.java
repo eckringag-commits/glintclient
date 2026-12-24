@@ -1,6 +1,5 @@
 package nl.glintclient;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -383,8 +382,7 @@ public final class ClickGui extends ScaledScreen {
     }
 
     private void keyBox(GuiGraphics g, int x, int y, int w, int key, boolean active) {
-        String text = active ? "Press a key..." : key == -1 ? "None"
-                : InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        String text = active ? "Press a key..." : Setting.Key.name(key);
         box(g, x, y, w, fit(text, w - 8), active);
     }
 

@@ -45,6 +45,14 @@ function run(args) {
         }
     }
 
+    // Puts a click in the same queue that real clicks arrive in; used by the test.
+    function click(x, y) {
+        for (const type of [1, 2]) { // down, up
+            app.postEventAtStart($.NSEvent.mouseEventWithTypeLocationModifierFlagsTimestampWindowNumberContextEventNumberClickCountPressure(
+                type, $.NSMakePoint(x, y), 0, $.NSProcessInfo.processInfo.systemUptime, panel.windowNumber, $(), 0, 1, 1), false);
+        }
+    }
+
     let done = 0;
     let quit = false;
     function commands() {
@@ -54,6 +62,7 @@ function run(args) {
             const [name, ...rest] = lines[done].split(' ');
             if (name === 'QUIT') quit = true;
             else if (name === 'KEY') press(rest[0]);
+            else if (name === 'CLICK') click(Number(rest[0]), Number(rest[1]));
             else if (name === 'PLACE') {
                 // The game counts from the top of the main screen, macOS from the bottom.
                 const [x, y, w, h] = rest.map(Number);
@@ -84,9 +93,12 @@ function run(args) {
     }
 
     const shortcuts = { v: 'paste:', c: 'copy:', x: 'cut:', a: 'selectAll:' };
+    // All kinds of events. $.NSUIntegerMax does not survive the trip through JavaScript numbers and would match none.
+    const everything = Math.pow(2, 40) - 1;
+    app.finishLaunching;
     let ticks = 0;
     while (!quit && panel.isVisible && $.getppid() === parent) {
-        const event = app.nextEventMatchingMaskUntilDateInModeDequeue($.NSUIntegerMax,
+        const event = app.nextEventMatchingMaskUntilDateInModeDequeue(everything,
             $.NSDate.dateWithTimeIntervalSinceNow(0.04), $.NSDefaultRunLoopMode, true);
         if (!event.isNil()) {
             // There is no menu bar, so copy and paste are handled here (for logging in).

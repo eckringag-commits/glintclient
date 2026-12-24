@@ -177,6 +177,25 @@ public abstract class Setting {
             this.key = key;
         }
 
+        public static String name(int key) {
+            if (key == -1) return "None";
+            if (MediaBridge.mac()) {
+                // The names that are printed on a Mac keyboard.
+                switch (key) {
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT: return "Left Option \u2325";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT: return "Right Option \u2325";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER: return "Left Command \u2318";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SUPER: return "Right Command \u2318";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP: return "fn + Up";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_DOWN: return "fn + Down";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_HOME: return "fn + Left";
+                    case org.lwjgl.glfw.GLFW.GLFW_KEY_END: return "fn + Right";
+                    default: break;
+                }
+            }
+            return com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        }
+
         /** Called once per tick, also in menus, so a key that is held there does not count later. */
         public void update(boolean isDown) {
             pressed = isDown && !down;

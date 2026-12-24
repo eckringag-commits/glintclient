@@ -14,6 +14,7 @@ public final class MacCheck {
     private static final String PAGE = """
             <title>ready</title><h1>Glint test</h1><script>
             let keys = []; addEventListener('keydown', e => { keys.push(e.code); document.title = keys.join(' '); });
+            addEventListener('click', e => { keys.push('Click'); document.title = keys.join(' '); });
             const n = 8000 * 60, b = new DataView(new ArrayBuffer(44 + n)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
             t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true);
             b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true);
@@ -66,6 +67,10 @@ public final class MacCheck {
                 VideoPlayer.Key.K, VideoPlayer.Key.M, VideoPlayer.Key.SPACE}) w.key(key);
         Thread.sleep(2500);
         System.out.println("[mac] keys " + w.state().replace('\n', '|'));
+        w.click(200, 300);
+        Thread.sleep(2500);
+        System.out.println("[mac] after click " + w.state().replace('\n', '|'));
+        boolean clicked = w.state().contains("Click");
         boolean keys = w.state().contains("ArrowDown ArrowUp KeyK KeyM Space");
         shot(dir, "test");
 
@@ -95,6 +100,7 @@ public final class MacCheck {
         check(!w.isOpen(), "close");
         System.out.println("[mac] errors: " + Files.readString(dir.resolve("video-error.txt")).strip());
         check(keys, "keys do not arrive");
+        check(clicked, "clicks do not arrive");
         System.out.println("[mac] everything passed");
         System.exit(0);
     }
