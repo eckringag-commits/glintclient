@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 
 /** Keeps the video window next to the game and passes keys on to it. */
 public final class Shorts {
@@ -44,10 +45,17 @@ public final class Shorts {
         }
         if (!java.util.Objects.equals(wanted, openSite)) {
             openSite = wanted;
+            // Otherwise a fullscreen game disappears as soon as you click the video.
+            GLFW.glfwSetWindowAttrib(mc.getWindow().handle(), GLFW.GLFW_AUTO_ICONIFY,
+                    wanted == null ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
+            if (wanted != null) Access.message("Press " + ShortsScreen.keyName() + " to use your mouse in the video");
             WORKER.execute(() -> change(wanted));
         }
         if (wanted == null) return;
-        if (mc.screen == null) {
+        if (mc.screen == null && mc.player != null && Modules.shortsMouse.pressed()) {
+            mc.setScreen(new ShortsScreen());
+        }
+        if (mc.screen == null || mc.screen instanceof ShortsScreen) {
             if (Modules.shortsNext.pressed()) key(VideoPlayer.Key.NEXT);
             if (Modules.shortsPrevious.pressed()) key(VideoPlayer.Key.PREVIOUS);
             if (Modules.shortsPause.pressed()) key(wanted.equals("TikTok") ? VideoPlayer.Key.SPACE : VideoPlayer.Key.K);

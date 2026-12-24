@@ -140,9 +140,10 @@ public final class Modules {
     public static final Setting.Key shortsPrevious = new Setting.Key("Previous video", GLFW.GLFW_KEY_UP);
     public static final Setting.Key shortsPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_LEFT);
     public static final Setting.Key shortsMute = new Setting.Key("Sound on / off", GLFW.GLFW_KEY_RIGHT);
+    public static final Setting.Key shortsMouse = new Setting.Key("Free the mouse", GLFW.GLFW_KEY_RIGHT_ALT);
     public static final Module SHORTS = new Module("Media", "Shorts", false,
-            "Videos in a window on top of the game. Click it to log in. Windows and Mac.",
-            shortsSite, shortsPlace, shortsSize, shortsNext, shortsPrevious, shortsPause, shortsMute);
+            "Videos on top of the game. Use the 'Free the mouse' key to click in them. Windows and Mac.",
+            shortsSite, shortsPlace, shortsSize, shortsMouse, shortsNext, shortsPrevious, shortsPause, shortsMute);
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
             WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS);

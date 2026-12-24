@@ -199,6 +199,15 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(5);
             c.takeScreenshot("spotify");
 
+            // Freeing the mouse for the video, and playing on with the same key.
+            c.setScreen(nl.glintclient.ShortsScreen::new);
+            c.waitTicks(3);
+            check(c.computeOnClient(mc -> !mc.mouseHandler.isMouseGrabbed()), "mouse is not free");
+            c.takeScreenshot("shorts-mouse");
+            c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_ALT);
+            c.waitTicks(3);
+            check(c.computeOnClient(mc -> mc.screen == null && mc.mouseHandler.isMouseGrabbed()), "mouse does not go back");
+
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
             c.waitForScreen(ClickGui.class);
