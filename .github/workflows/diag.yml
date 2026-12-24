@@ -1,0 +1,16 @@
+name: mac
+on: push
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          (cd diag && python3 -m http.server 8765 >/dev/null 2>&1 &)
+          sleep 2
+          perl -e 'alarm 120; exec @ARGV' osascript -l JavaScript diag/diag.js 2>&1 | grep -v '^$' || true
