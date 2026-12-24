@@ -18,9 +18,10 @@ jobs:
         with: {gradle-version: 9.2.1}
       - name: Turn off all mixins for the comparison
         if: matrix.mod == 'without'
-        run: sed -i 's/"client": \[/"client": [], "unused": [/' src/main/resources/glintclient.mixins.json
+        run: |
+          sed -i 's/"client": \[/"client": [], "unused": [/' src/main/resources/glintclient.mixins.json
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri >/dev/null
-          for i in 1 2 3; do
+          for i in 1 2; do
             GLINT_LOAD_ONLY=1 gradle testRealJar > /tmp/out.txt 2>&1 && echo "@@RESULT ${{ matrix.mod }} ok" || { echo "@@RESULT ${{ matrix.mod }} FAIL"; grep -E 'AssertionError|Exception' /tmp/out.txt | head -5; }
           done

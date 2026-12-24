@@ -154,7 +154,7 @@ public final class ClickGui extends ScaledScreen {
             if (bar > 0) g.fill(x + 5, cy + 7 - bar / 2, x + 7, cy + 7 - bar / 2 + bar, 0xFF000000 | Colors.theme(0));
             g.drawString(font, c, x + 10 + (int) (a * 2), cy + 4, c.equals(category) ? TEXT : over ? 0xFFC8C8D4 : DIM);
         }
-        g.drawString(font, "v" + "1.2.0", x + 9, y + HEIGHT - 14, 0xFF50505E);
+        g.drawString(font, "v1.2.0", x + 9, y + HEIGHT - 14, 0xFF50505E);
 
         if (open == null) drawCards(g, x, y, mx, my);
         else drawSettings(g, x, y, mx, my);
@@ -261,7 +261,7 @@ public final class ClickGui extends ScaledScreen {
         }
         if (over) Draw.rounded(g, x, y, w, row.height - 1, 3, 0x10FFFFFF);
         String name = row.bind ? "Keybind" : row.setting.name;
-        if (!(row.setting instanceof Setting.Action)) g.drawString(font, fit(name, CONTROL - 8), x + 4, y + 4, 0xFFD0D0DC);
+        if (!(row.setting instanceof Setting.Action)) g.drawString(font, fit(name, row.setting instanceof Setting.Toggle ? w - 30 : CONTROL - 8), x + 4, y + 4, 0xFFD0D0DC);
         if (row.bind) {
             String key = binding ? "Press a key..." : open.key == -1 ? "None"
                     : InputConstants.Type.KEYSYM.getOrCreate(open.key).getDisplayName().getString();
@@ -271,7 +271,7 @@ public final class ClickGui extends ScaledScreen {
         switch (row.setting) {
             case Setting.Toggle toggle -> toggle(g, right - 17, y + 4, animate(toggle, toggle.on));
             case Setting.Slider slider -> {
-                int end = right - 40;
+                int end = right - 44;
                 int filled = (int) ((end - control) * slider.fraction());
                 Draw.rounded(g, control, y + 7, end - control, 3, 1, 0xFF30303C);
                 if (filled > 2) Draw.rounded(g, control, y + 7, filled, 3, 1, 0xFF000000 | Colors.theme(0));
@@ -419,7 +419,7 @@ public final class ClickGui extends ScaledScreen {
 
     private void slide(double mx) {
         int control = left() + SIDE + 6 + CONTROL;
-        int end = left() + WIDTH - 6 - 4 - 4 - 40;
+        int end = left() + WIDTH - 6 - 4 - 4 - 44;
         sliding.set(sliding.min + (mx - control) / (end - control) * (sliding.max - sliding.min));
     }
 
