@@ -23,6 +23,8 @@ try {
     $managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
     $propertiesType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
     $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    # PowerShell does not see the members of a stream by itself, so they are called through this type.
+    $rawStreamType = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
     $readerType = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
     $manager = Wait-For ($managerType::RequestAsync()) $managerType
 } catch {
@@ -80,9 +82,9 @@ while ($true) {
                         if ($artTries -eq 0) { $data.artError = "this song has none" }
                     } else {
                         $stream = Wait-For ($p.Thumbnail.OpenReadAsync()) $streamType
-                        $size = [uint32]$stream.Size
+                        $size = [uint32]$rawStreamType.GetProperty('Size').GetValue($stream)
                         if ($size -eq 0 -or $size -ge 5000000) { $data.artError = "strange size $size" } else {
-                            $reader = New-Object Windows.Storage.Streams.DataReader($stream.GetInputStreamAt(0))
+                            $reader = New-Object Windows.Storage.Streams.DataReader($rawStreamType.GetMethod('GetInputStreamAt').Invoke($stream, @([uint64]0)))
                             $null = Wait-For ($reader.LoadAsync($size)) ([uint32])
                             $bytes = New-Object byte[] $size
                             $reader.ReadBytes($bytes)

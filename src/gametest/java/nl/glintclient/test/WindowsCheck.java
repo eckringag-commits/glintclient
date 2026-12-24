@@ -69,6 +69,7 @@ public final class WindowsCheck {
         for (int i = 0; i < 26 && bridge.cover.length == 0; i++) Thread.sleep(500);
         check(bridge.song != null && bridge.song.title().equals("T\u00e9st song"), "song title");
         System.out.println("[win] song " + bridge.song + ", cover bytes " + bridge.cover.length + ", error " + bridge.error);
+        check(ImageIO.read(new java.io.ByteArrayInputStream(bridge.cover)) != null, "cover");
         if (bridge.song != null) {
             boolean before = bridge.song.playing();
             bridge.command("PLAYPAUSE");
