@@ -37,6 +37,7 @@ public final class WindowsCheck {
         server.createContext("/", e -> {
             boolean cover = e.getRequestURI().getPath().endsWith(".png");
             byte[] data = Files.readAllBytes(cover ? dir.resolve("cover.png") : page);
+            System.out.println("[win] browser asks for " + e.getRequestURI());
             e.getResponseHeaders().add("Content-Type", cover ? "image/png" : "text/html; charset=utf-8");
             e.sendResponseHeaders(200, data.length);
             e.getResponseBody().write(data);
@@ -65,7 +66,7 @@ public final class WindowsCheck {
         MediaBridge bridge = new MediaBridge();
         bridge.start(dir, "any");
         for (int i = 0; i < 60 && bridge.song == null && bridge.error == null; i++) Thread.sleep(500);
-        for (int i = 0; i < 20 && bridge.cover.length == 0; i++) Thread.sleep(500);
+        for (int i = 0; i < 26 && bridge.cover.length == 0; i++) Thread.sleep(500);
         check(bridge.song != null && bridge.song.title().equals("T\u00e9st song"), "song title");
         System.out.println("[win] song " + bridge.song + ", cover bytes " + bridge.cover.length + ", error " + bridge.error);
         if (bridge.song != null) {

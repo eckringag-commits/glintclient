@@ -76,10 +76,12 @@ while ($true) {
             if ($artTries -gt 0) {
                 $artTries--
                 try {
-                    if ($null -ne $p.Thumbnail) {
+                    if ($null -eq $p.Thumbnail) {
+                        if ($artTries -eq 0) { $data.artError = "this song has none" }
+                    } else {
                         $stream = Wait-For ($p.Thumbnail.OpenReadAsync()) $streamType
                         $size = [uint32]$stream.Size
-                        if ($size -gt 0 -and $size -lt 5000000) {
+                        if ($size -eq 0 -or $size -ge 5000000) { $data.artError = "strange size $size" } else {
                             $reader = New-Object Windows.Storage.Streams.DataReader($stream.GetInputStreamAt(0))
                             $null = Wait-For ($reader.LoadAsync($size)) ([uint32])
                             $bytes = New-Object byte[] $size
