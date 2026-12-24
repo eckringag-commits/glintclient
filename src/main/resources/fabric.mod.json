@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "glintclient",
+  "version": "1.0.0",
+  "name": "Glint Client",
+  "description": "Custom glints en cosmetics. Alleen visueel.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["nl.glintclient.GlintClient"]
+  },
+  "mixins": ["glintclient.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
