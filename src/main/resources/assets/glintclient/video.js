@@ -45,14 +45,6 @@ function run(args) {
         }
     }
 
-    // Puts a click in the same queue that real clicks arrive in; used by the test.
-    function click(x, y) {
-        for (const type of [1, 2]) { // down, up
-            app.postEventAtStart($.NSEvent.mouseEventWithTypeLocationModifierFlagsTimestampWindowNumberContextEventNumberClickCountPressure(
-                type, $.NSMakePoint(x, y), 0, $.NSProcessInfo.processInfo.systemUptime, panel.windowNumber, $(), 0, 1, 1), false);
-        }
-    }
-
     let done = 0;
     let quit = false;
     function commands() {
@@ -62,7 +54,6 @@ function run(args) {
             const [name, ...rest] = lines[done].split(' ');
             if (name === 'QUIT') quit = true;
             else if (name === 'KEY') press(rest[0]);
-            else if (name === 'CLICK') click(Number(rest[0]), Number(rest[1]));
             else if (name === 'PLACE') {
                 // The game counts from the top of the main screen, macOS from the bottom.
                 const [x, y, w, h] = rest.map(Number);
@@ -93,7 +84,7 @@ function run(args) {
     }
 
     const shortcuts = { v: 'paste:', c: 'copy:', x: 'cut:', a: 'selectAll:' };
-    // All kinds of events. $.NSUIntegerMax does not survive the trip through JavaScript numbers and would match none.
+    // All kinds of events. $.NSUIntegerMax does not exist here and would match none.
     const everything = Math.pow(2, 40) - 1;
     app.finishLaunching;
     let ticks = 0;
@@ -101,13 +92,16 @@ function run(args) {
         const event = app.nextEventMatchingMaskUntilDateInModeDequeue(everything,
             $.NSDate.dateWithTimeIntervalSinceNow(0.04), $.NSDefaultRunLoopMode, true);
         if (!event.isNil()) {
+            // These numbers arrive as text.
+            const type = Number(event.type);
+            const flags = Number(event.modifierFlags);
             // There is no menu bar, so copy and paste are handled here (for logging in).
-            const action = event.type === 10 && (event.modifierFlags & 0x100000)
+            const action = type === 10 && (flags & 0x100000)
                 && shortcuts[ObjC.unwrap(event.charactersIgnoringModifiers)];
             // Otherwise the first click would only select the window.
-            try { if (event.type === 1 && !panel.isKeyWindow) panel.makeKeyWindow; } catch (e) { }
+            try { if (type === 1 && !panel.isKeyWindow) panel.makeKeyWindow; } catch (e) { }
             if (action) app.sendActionToFrom(action, $(), $());
-            else if (event.type === 12 && event.keyCode === 61 && (event.modifierFlags & 0x80000)) backToGame(); // right Option
+            else if (type === 12 && Number(event.keyCode) === 61 && (flags & 0x80000)) backToGame(); // right Option
             else app.sendEvent(event);
         }
         if (++ticks % 2 === 0) commands();

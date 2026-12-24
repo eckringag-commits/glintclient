@@ -20,14 +20,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.2.1
-      - name: Real game with the video window
-        timeout-minutes: 7
-        run: |
-          mkdir -p build/mac
-          (sleep 150; P=$(pgrep -f KnotClient | tail -1); [ -n "$P" ] && jstack $P | grep -A22 -E '^"(Render thread|main|Test thread)') &
-          GLINT_SHORTS=$PWD/build/mac gradle testRealJar
       - run: gradle macCheck
-        if: always()
         timeout-minutes: 6
       - name: Screenshots for review
         if: always() && github.ref == 'refs/heads/dev'

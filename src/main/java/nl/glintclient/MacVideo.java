@@ -71,11 +71,6 @@ public final class MacVideo implements VideoPlayer {
         });
     }
 
-    /** Clicks at a place in the window, counted from the bottom left; for the test. */
-    public void click(int x, int y) {
-        send("CLICK " + x + " " + y);
-    }
-
     @Override
     public int returns() {
         try {

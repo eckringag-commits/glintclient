@@ -67,11 +67,20 @@ public final class MacCheck {
                 VideoPlayer.Key.K, VideoPlayer.Key.M, VideoPlayer.Key.SPACE}) w.key(key);
         Thread.sleep(2500);
         System.out.println("[mac] keys " + w.state().replace('\n', '|'));
-        w.click(200, 300);
-        Thread.sleep(2500);
-        System.out.println("[mac] after click " + w.state().replace('\n', '|'));
-        boolean clicked = w.state().contains("Click");
         boolean keys = w.state().contains("ArrowDown ArrowUp KeyK KeyM Space");
+        // From here on real input, like a hand on the mouse and keyboard. One click has to be enough.
+        input("for (const t of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, t, {x: 300, y: 400}, 0)); delay(0.1); }");
+        Thread.sleep(4000);
+        System.out.println("[mac] after a real click " + w.state().replace('\n', '|'));
+        boolean clicked = w.state().contains("Click");
+        input("for (const d of [true, false]) { $.CGEventPost(0, $.CGEventCreateKeyboardEvent(null, 38, d)); delay(0.1); }");
+        Thread.sleep(4000);
+        System.out.println("[mac] after typing j " + w.state().replace('\n', '|'));
+        boolean typed = w.state().contains("KeyJ");
+        input("for (const d of [true, false]) { const e = $.CGEventCreateKeyboardEvent(null, 61, d); $.CGEventSetFlags(e, d ? 0x80040 : 0); $.CGEventPost(0, e); delay(0.1); }");
+        Thread.sleep(4000);
+        System.out.println("[mac] back to the game asked: " + w.returns());
+        boolean back = w.returns() == 1;
         shot(dir, "test");
 
         for (String source : new String[] {"auto", "spotify"}) {
@@ -101,8 +110,14 @@ public final class MacCheck {
         System.out.println("[mac] errors: " + Files.readString(dir.resolve("video-error.txt")).strip());
         check(keys, "keys do not arrive");
         check(clicked, "clicks do not arrive");
+        check(typed, "typing does not arrive");
+        check(back, "right Option does not work");
         System.out.println("[mac] everything passed");
         System.exit(0);
+    }
+
+    private static void input(String script) throws Exception {
+        new ProcessBuilder("osascript", "-l", "JavaScript", "-e", "ObjC.import('CoreGraphics'); " + script).inheritIO().start().waitFor();
     }
 
     private static void shot(Path dir, String name) throws Exception {
