@@ -37,6 +37,7 @@ function run(args) {
             wait.until = Date.now() + 2500;
             window.glintAuto++;
             document.title = '${ENDED}' + document.title.replaceAll('${ENDED}', '');
+            setTimeout(() => { document.title = document.title.replaceAll('${ENDED}', ''); }, 700);
         };
         document.addEventListener('ended', e => { if (e.target.tagName === 'VIDEO') over(); }, true);
         setInterval(() => {
@@ -76,7 +77,6 @@ function run(args) {
         const now = title.includes(ENDED);
         if (now && !ended && auto) press('DOWN');
         ended = now;
-        if (now) web.evaluateJavaScriptCompletionHandler(`document.title = document.title.replaceAll('${ENDED}', '')`, $());
     }
 
     let done = 0;
@@ -126,7 +126,7 @@ function run(args) {
     while (!quit && panel.isVisible && $.getppid() === parent) {
         const event = app.nextEventMatchingMaskUntilDateInModeDequeue(everything,
             $.NSDate.dateWithTimeIntervalSinceNow(0.04), $.NSDefaultRunLoopMode, true);
-        if (!event.isNil()) {
+        if (event && !event.isNil()) {
             // These numbers arrive as text.
             const type = Number(event.type);
             const flags = Number(event.modifierFlags);

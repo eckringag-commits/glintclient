@@ -39,6 +39,26 @@ public final class ClientTest implements FabricClientGameTest {
             throw new RuntimeException(e);
         }
         Skies.scan();
+        // Voice chat stays off until a player has gone through its setup, so do that here.
+        c.runOnClient(mc -> {
+            try {
+                Object config = Class.forName("de.maxhenkel.voicechat.VoicechatClient").getField("CLIENT_CONFIG").get(null);
+                for (var field : config.getClass().getFields()) {
+                    if (!field.getName().matches("(?i)onboarding.*|muted|disabled")) continue;
+                    Object entry = field.get(config);
+                    for (var method : entry.getClass().getMethods()) {
+                        if (method.getName().equals("set") && method.getParameterCount() == 1) {
+                            method.setAccessible(true);
+                            method.invoke(entry, field.getName().toLowerCase().startsWith("onboarding"));
+                            break;
+                        }
+                    }
+                    System.out.println("[test] set " + field.getName());
+                }
+            } catch (ReflectiveOperationException e) {
+                System.out.println("[test] voice chat settings: " + e);
+            }
+        });
         try (TestSingleplayerContext world = c.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             world.getServer().runCommand("time set noon");
