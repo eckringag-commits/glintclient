@@ -509,7 +509,7 @@ public final class ClickGui extends ScaledScreen {
             default -> changed = false;
         }
         // Changing something means you want to see it. Not for things that take over your view at once.
-        if (changed && open != null && open != Modules.FREECAM && open != Modules.SHORTS) open.enabled = true;
+        if (changed && open != null && open != Modules.FREECAM && open != Modules.SHORTS && !open.category.equals("Sandbox")) open.enabled = true;
     }
 
     private void slide(double mx) {

@@ -44,8 +44,6 @@ public final class Freecam {
         }
         if (wanted != active) {
             active = wanted;
-            // Otherwise chunks behind walls stay hidden when the camera is inside a block.
-            mc.smartCull = !wanted;
             if (wanted) {
                 position = previous = mc.player.getEyePosition();
                 yaw = mc.player.getYRot();

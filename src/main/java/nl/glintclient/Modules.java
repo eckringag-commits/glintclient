@@ -9,7 +9,7 @@ import nl.glintclient.Setting.Slider;
 import nl.glintclient.Setting.Toggle;
 
 public final class Modules {
-    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD", "Media"};
+    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD", "Media", "Sandbox"};
     private static final String[] POSITIONS =
             {"Top Left", "Middle Left", "Bottom Left", "Top Right", "Middle Right", "Bottom Right"};
 
@@ -46,6 +46,8 @@ public final class Modules {
     public static final Slider hitAmount = new Slider("Amount", 2, 60, 2, 16, "");
     public static final Module HIT = new Module("Visuals", "HitEffect", false,
             "Particles when you hit something.", hitStyle, hitAmount);
+
+    public static final Module FULLBRIGHT = new Module("Visuals", "Fullbright", false, "No more dark places.");
 
     // Cosmetics
     public static final Choice trailStyle = new Choice("Style", "Rainbow Ribbon", Trails::names);
@@ -155,6 +157,36 @@ public final class Modules {
             new Action("Open sounds", () -> Minecraft.getInstance().setScreen(new SoundScreen())),
             soundVolume, soundOwnVolume, soundStop);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
-            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD);
+    // Sandbox: only in your own world, see Access
+    public static final Module FLY = new Module("Sandbox", "Fly", false,
+            "Creative flight in survival: press jump twice. Singleplayer only.");
+    public static final Module NOCLIP = new Module("Sandbox", "Noclip", false,
+            "Fly through blocks. Turning it off puts you above ground. Singleplayer only.");
+    public static final Slider speedWalk = new Slider("Walking", 1, 6, 0.5, 2, "x");
+    public static final Slider speedJump = new Slider("Jumping", 1, 4, 0.5, 1.5, "x");
+    public static final Module SPEED = new Module("Sandbox", "Speed", false,
+            "Walk faster and jump higher. Singleplayer only.", speedWalk, speedJump);
+    public static final Module NO_FALL = new Module("Sandbox", "NoFall", false, "No fall damage. Singleplayer only.");
+    public static final Slider mineSpeed = new Slider("Speed", 1, 20, 1, 5, "x");
+    public static final Module FAST_MINE = new Module("Sandbox", "FastMine", false,
+            "Mine faster. Singleplayer only.", mineSpeed);
+    public static final Slider farmRange = new Slider("Range", 1, 8, 1, 4, " blocks");
+    public static final Module AUTO_FARM = new Module("Sandbox", "AutoFarm", false,
+            "Harvests and replants ripe crops around you. Singleplayer only.", farmRange);
+    public static final Toggle xrayStorage = new Toggle("Chests and spawners", true);
+    public static final Setting.Text xrayCustom = new Setting.Text("Other blocks");
+    public static final Module XRAY = new Module("Sandbox", "Xray", false,
+            "Only shows ores. Singleplayer or a server on your own computer.", xrayStorage, xrayCustom);
+    public static final Toggle outlineMonsters = new Toggle("Monsters", true);
+    public static final Toggle outlineAnimals = new Toggle("Animals and others", true);
+    public static final Module MOB_OUTLINE = new Module("Sandbox", "MobOutline", false,
+            "Outlines mobs through walls, never players. Singleplayer or a server on your own computer.",
+            outlineMonsters, outlineAnimals);
+    public static final Slider baseBlocks = new Slider("Blocks needed", 3, 40, 1, 8, "");
+    public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
+            "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
+
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, TRAIL, HALO, WINGS,
+            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
+            FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

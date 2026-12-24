@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -19,6 +20,7 @@ public final class GlintClient implements ClientModInitializer {
         Config.load();
         Modules.FREECAM.enabled = false;
         Modules.SHORTS.enabled = false;
+        Modules.NOCLIP.enabled = false;
         Skies.scan();
         Sounds.scan();
 
@@ -44,6 +46,7 @@ public final class GlintClient implements ClientModInitializer {
             }
             Access.tick(mc);
             Freecam.tick(mc);
+            Sandbox.tick(mc);
             FlyTo.tick(mc);
             BlockEsp.tick(mc);
             GlintTexture.tick(mc);
@@ -54,6 +57,7 @@ public final class GlintClient implements ClientModInitializer {
             Shorts.tick(mc);
             Sounds.tick(mc);
         });
+        ServerTickEvents.END_SERVER_TICK.register(Sandbox::serverTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
             Spotify.BRIDGE.stop();
             Shorts.stop();

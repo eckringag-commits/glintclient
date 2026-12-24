@@ -240,6 +240,7 @@ public final class ClientTest implements FabricClientGameTest {
             check(c.computeOnClient(mc -> mc.screen == null && mc.mouseHandler.isMouseGrabbed()), "mouse does not go back");
 
             sounds(c);
+            sandbox(c, world);
 
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
@@ -301,6 +302,105 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(5);
             System.out.println("[test] everything passed");
         }
+    }
+
+    private static void sandbox(ClientGameTestContext c, TestSingleplayerContext world) {
+        var server = world.getServer();
+        server.runCommand("gamemode survival @a");
+        server.runCommand("effect clear @a");
+        server.runCommand("tp @a 300.5 -60 300.5 0 20");
+        c.waitTicks(60);
+        c.runOnClient(mc -> {
+            for (Module m : Modules.ALL) if (m.category.equals("Sandbox")) m.enabled = false;
+            Modules.speedWalk.set(3);
+            Modules.SPEED.enabled = true;
+            Modules.FAST_MINE.enabled = true;
+            Modules.FLY.enabled = true;
+        });
+        c.waitTicks(10);
+        c.runOnClient(mc -> {
+            var a = net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED;
+            System.out.println("[test] walking speed " + mc.player.getAttributeValue(a) + ", mining "
+                    + mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED)
+                    + ", may fly " + mc.player.getAbilities().mayfly);
+            check(mc.player.getAttributeValue(a) > 0.29 && mc.player.getAbilities().mayfly, "speed and fly");
+        });
+
+        // Switched off high in the air: down without damage, and back to normal.
+        server.runCommand("tp @a 300.5 -20 300.5");
+        c.runOnClient(mc -> {
+            Modules.SPEED.enabled = false;
+            Modules.FLY.enabled = false;
+        });
+        c.waitTicks(100);
+        c.runOnClient(mc -> {
+            System.out.println("[test] after falling 40 blocks: health " + mc.player.getHealth() + ", y " + mc.player.getY());
+            check(mc.player.getHealth() == 20 && !mc.player.getAbilities().mayfly && mc.player.getY() < -59, "soft landing");
+            check(mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) < 0.11, "speed off");
+            Modules.NO_FALL.enabled = true;
+        });
+        c.waitTicks(5);
+        server.runCommand("tp @a 300.5 -20 300.5");
+        c.waitTicks(100);
+        c.runOnClient(mc -> check(mc.player.getHealth() == 20, "nofall"));
+
+        // Through the ground and back.
+        c.runOnClient(mc -> Modules.NOCLIP.enabled = true);
+        c.waitTicks(10);
+        c.getInput().holdKeyFor(o -> o.keyShift, 8);
+        c.waitTicks(20);
+        c.runOnClient(mc -> {
+            System.out.println("[test] noclip y " + mc.player.getY() + ", health " + mc.player.getHealth());
+            check(mc.player.getY() < -60.5 && mc.player.getHealth() == 20, "noclip");
+            Modules.NOCLIP.enabled = false;
+        });
+        c.waitTicks(40);
+        c.runOnClient(mc -> check(mc.player.getY() >= -60.01, "leaving blocks " + mc.player.getY()));
+
+        // Farm, mobs behind a wall, ores in stone, and a base.
+        server.runCommand("clear @a");
+        server.runCommand("fill 298 -61 303 302 -61 305 minecraft:farmland[moisture=7]");
+        server.runCommand("fill 298 -60 303 302 -60 305 minecraft:wheat[age=7]");
+        c.runOnClient(mc -> Modules.AUTO_FARM.enabled = true);
+        c.waitTicks(30);
+        c.runOnClient(mc -> {
+            int wheat = mc.player.getInventory().countItem(net.minecraft.world.item.Items.WHEAT);
+            var state = mc.level.getBlockState(new net.minecraft.core.BlockPos(300, -60, 304));
+            System.out.println("[test] harvested " + wheat + " wheat, field is now " + state);
+            check(wheat == 15 && state.is(net.minecraft.world.level.block.Blocks.WHEAT), "auto farm");
+            Modules.AUTO_FARM.enabled = false;
+            Modules.MOB_OUTLINE.enabled = true;
+        });
+        server.runCommand("fill 292 -60 308 310 -52 312 minecraft:stone");
+        server.runCommand("setblock 298 -58 310 minecraft:diamond_ore");
+        server.runCommand("setblock 299 -58 310 minecraft:diamond_ore");
+        server.runCommand("setblock 303 -57 309 minecraft:gold_ore");
+        server.runCommand("setblock 301 -59 310 minecraft:chest");
+        server.runCommand("summon minecraft:zombie 297 -60 316 {NoAI:1b,PersistenceRequired:1b}");
+        server.runCommand("summon minecraft:cow 304 -60 316 {NoAI:1b}");
+        server.runCommand("tp @a 300.5 -60 296.5 0 -5");
+        c.waitTicks(40);
+        c.takeScreenshot("mobs");
+        c.runOnClient(mc -> Modules.XRAY.enabled = true);
+        c.waitTicks(80);
+        c.takeScreenshot("xray");
+        c.runOnClient(mc -> {
+            Modules.XRAY.enabled = false;
+            Modules.MOB_OUTLINE.enabled = false;
+            Modules.BASE_FINDER.enabled = true;
+        });
+        server.runCommand("fill 320 -60 320 324 -59 321 minecraft:barrel");
+        c.waitTicks(60);
+        c.runOnClient(mc -> {
+            System.out.println("[test] waypoints " + Waypoints.ALL.stream().map(w -> w.name).toList());
+            check(Waypoints.ALL.stream().anyMatch(w -> w.name.startsWith("Base (10")), "base finder");
+            Modules.BASE_FINDER.enabled = false;
+            Modules.NO_FALL.enabled = false;
+            Modules.FAST_MINE.enabled = false;
+            ClickGui.resetPanels();
+        });
+        c.waitTicks(20);
+        c.takeScreenshot("xray-off");
     }
 
     /** A made-up tone and one of Minecraft's own ogg files, through the real voice chat mod. */
