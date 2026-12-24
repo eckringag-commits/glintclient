@@ -1,0 +1,26 @@
+name: load
+on:
+  push:
+    branches: [dev]
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
+        mod: [with, without]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: 9.2.1}
+      - name: Turn off all mixins for the comparison
+        if: matrix.mod == 'without'
+        run: sed -i 's/"client": \[/"client": [], "unused": [/' src/main/resources/glintclient.mixins.json
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri >/dev/null
+          for i in 1 2 3; do
+            GLINT_LOAD_ONLY=1 gradle testRealJar > /tmp/out.txt 2>&1 && echo "@@RESULT ${{ matrix.mod }} ok" || { echo "@@RESULT ${{ matrix.mod }} FAIL"; grep -E 'AssertionError|Exception' /tmp/out.txt | head -5; }
+          done
