@@ -69,8 +69,10 @@ function run(args) {
     function backToGame() {
         returns++;
         state();
-        const game = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parent);
-        if (!game.isNil()) game.activateWithOptions(2);
+        try {
+            const game = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parent);
+            if (!game.isNil()) game.activateWithOptions(2);
+        } catch (e) { }
     }
 
     function state() {
@@ -91,7 +93,7 @@ function run(args) {
             const action = event.type === 10 && (event.modifierFlags & 0x100000)
                 && shortcuts[ObjC.unwrap(event.charactersIgnoringModifiers)];
             // Otherwise the first click would only select the window.
-            if (event.type === 1 && !panel.isKeyWindow) panel.makeKeyWindow;
+            try { if (event.type === 1 && !panel.isKeyWindow) panel.makeKeyWindow; } catch (e) { }
             if (action) app.sendActionToFrom(action, $(), $());
             else if (event.type === 12 && event.keyCode === 61 && (event.modifierFlags & 0x80000)) backToGame(); // right Option
             else app.sendEvent(event);
