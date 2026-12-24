@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 
 /** Replaces both vanilla glint textures with an animated one. */
 public final class GlintTexture extends DynamicTexture {
-    private enum Pattern { WAVES, PLASMA, BOLTS, STARS, RAIN, STRIPES, RINGS, SCALES }
+    private enum Pattern { WAVES, PLASMA, BOLTS, STARS, RAIN, STRIPES, RINGS, SCALES, CELLS, CHECKER }
 
     private record Style(String name, Pattern pattern, int... colors) {
     }
@@ -50,6 +50,22 @@ public final class GlintTexture extends DynamicTexture {
             new Style("Holographic", Pattern.SCALES, 0xFFB0E0, 0xB0E0FF, 0xD0FFC0, 0xFFF0B0),
             new Style("Neon", Pattern.RINGS, 0x00FFC0, 0xFF00A0),
             new Style("Silver", Pattern.STRIPES, 0x808890, 0xFFFFFF, 0xA0A8B0),
+            new Style("Rainbow Lightning", Pattern.BOLTS, RAINBOW),
+            new Style("Rainbow Rain", Pattern.RAIN, RAINBOW),
+            new Style("Rainbow Crystal", Pattern.CELLS, RAINBOW),
+            new Style("Rainbow Stars", Pattern.STARS, RAINBOW),
+            new Style("Dragon Scales", Pattern.CELLS, 0x8000FF, 0xFF20C0, 0x3000A0),
+            new Style("Magma Cracks", Pattern.CELLS, 0xFF3000, 0xFFC020, 0x901000),
+            new Style("Frozen Crystal", Pattern.CELLS, 0x40B0FF, 0xE0FFFF, 0x2060D0),
+            new Style("Poison Cells", Pattern.CELLS, 0x40FF00, 0xD0FF40, 0x108000),
+            new Style("Pixel Party", Pattern.CHECKER, RAINBOW),
+            new Style("Pixel Ice", Pattern.CHECKER, 0x2060FF, 0x60E0FF, 0xFFFFFF),
+            new Style("Pixel Fire", Pattern.CHECKER, 0xFF2000, 0xFF9000, 0xFFE040),
+            new Style("Ender", Pattern.STARS, 0x006050, 0x00C0A0, 0x4000A0),
+            new Style("Nether", Pattern.PLASMA, 0x700010, 0xFF5000, 0x400030),
+            new Style("Bubblegum", Pattern.RINGS, 0xFF60C0, 0xFFC0E8, 0x60D0FF),
+            new Style("Shadow", Pattern.WAVES, 0x200030, 0x7030A0, 0x101010),
+            new Style("Custom Crystal", Pattern.CELLS, CUSTOM),
             new Style("Custom Waves", Pattern.WAVES, CUSTOM),
             new Style("Custom Plasma", Pattern.PLASMA, CUSTOM),
             new Style("Custom Lightning", Pattern.BOLTS, CUSTOM),
@@ -128,9 +144,19 @@ public final class GlintTexture extends DynamicTexture {
 
     /** Only whole waves across the texture, so the edges join up. */
     private static int color(Style style, int x, int y, double strength) {
-        double u = (double) x / SIZE;
-        double v = (double) y / SIZE;
         double t = phase;
+        String effect = Modules.glintEffect.get();
+        int size = (int) Modules.glintSize.get();
+        // Bigger pictures are not possible without seams, so a higher size means more and finer detail.
+        double u = (double) x / SIZE * size;
+        double v = (double) y / SIZE * size;
+        if (effect.equals("Glitch")) {
+            int moment = (int) (t * 12);
+            if (hash(y / 6, moment) % 4 == 0) u += hash(y / 6, moment + 99) % 100 / 100.0;
+        } else if (effect.equals("Twist")) {
+            u += 0.25 * wave(v + t);
+            v += 0.25 * wave((double) x / SIZE - t);
+        }
         double hue;
         double light;
         boolean white = false;
@@ -181,6 +207,18 @@ public final class GlintTexture extends DynamicTexture {
                 hue = u + 0.3 * c + t * 0.5;
                 light = 0.25 + 0.75 * Math.abs(c) * (0.6 + 0.4 * wave(u + v + t));
             }
+            case CELLS -> {
+                double[] cell = cell(u * 4, v * 4, size * 4, t);
+                hue = cell[1] + t * 0.4;
+                light = 0.3 + 0.35 * cell[1] + 0.9 * Math.exp(-cell[0] * 14);
+            }
+            case CHECKER -> {
+                int cx = (int) Math.floor(u * 8);
+                int cy = (int) Math.floor(v * 8);
+                double r = hash(Math.floorMod(cx, 8), Math.floorMod(cy, 8)) % 1000 / 1000.0;
+                hue = r + t * 0.3;
+                light = 0.15 + 0.85 * Math.pow(0.5 + 0.5 * wave(t + r * 7), 2);
+            }
             default -> {
                 double p = 0.5 + 0.5 * wave(2 * u + v + t);
                 double q = 0.5 + 0.5 * wave(u - 2 * v - t * 0.6);
@@ -188,8 +226,61 @@ public final class GlintTexture extends DynamicTexture {
                 light = 0.2 + 0.8 * p * p * (0.4 + 0.6 * q);
             }
         }
+        double px = (double) x / SIZE;
+        double py = (double) y / SIZE;
+        double beat = t * 1.5 - Math.floor(t * 1.5);
+        switch (effect) {
+            case "Pulse" -> light *= 0.25 + 0.75 * (0.5 + 0.5 * wave(t * 1.5));
+            case "Flash" -> light = light * 0.5 + Math.exp(-beat * 6);
+            case "Strobe" -> light *= beat < 0.5 ? 1 : 0.1;
+            case "Color Cycle" -> hue = hue * 0.15 + t;
+            case "Sparkle" -> {
+                if (hash(x + (int) (t * 10) * 131, y) % 90 == 0) {
+                    white = true;
+                    light = 1;
+                }
+            }
+            case "Shockwave" -> {
+                double dx = px - 0.5;
+                double dy = py - 0.5;
+                double ring = Math.sqrt(dx * dx + dy * dy) - beat * 0.75;
+                light = light * 0.5 + Math.exp(-ring * ring * 300) * (1 - beat * 0.5);
+            }
+            case "Scanner" -> {
+                double line = py - beat;
+                line -= Math.round(line);
+                light = light * 0.45 + Math.exp(-line * line * 500);
+            }
+            default -> {
+            }
+        }
         int rgb = white ? 0xFFFFFF : Colors.palette(style.colors, hue);
         return Colors.lerp(0, rgb, Math.clamp(light, 0, 1) * strength);
+    }
+
+    /** Distance to the nearest crack and a fixed random value per cell; repeats after "wrap" cells. */
+    private static double[] cell(double x, double y, int wrap, double t) {
+        int ix = (int) Math.floor(x);
+        int iy = (int) Math.floor(y);
+        double first = 9;
+        double second = 9;
+        double id = 0;
+        for (int i = ix - 1; i <= ix + 1; i++) {
+            for (int j = iy - 1; j <= iy + 1; j++) {
+                int h = hash(Math.floorMod(i, wrap), Math.floorMod(j, wrap));
+                double cx = i + 0.5 + 0.35 * wave(h % 100 / 100.0 + t * 0.5);
+                double cy = j + 0.5 + 0.35 * wave(h / 100 % 100 / 100.0 - t * 0.4);
+                double d = Math.hypot(x - cx, y - cy);
+                if (d < first) {
+                    second = first;
+                    first = d;
+                    id = h / 10000 % 100 / 100.0;
+                } else if (d < second) {
+                    second = d;
+                }
+            }
+        }
+        return new double[] {second - first, id};
     }
 
     private static double wave(double turns) {

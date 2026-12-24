@@ -52,11 +52,9 @@ public final class Config {
                 warn(m.name, e);
             }
         }
-        if (root.get("panels") instanceof JsonArray a && a.size() == ClickGui.PANELS.length * 2) {
-            for (int i = 0; i < ClickGui.PANELS.length; i++) {
-                ClickGui.PANELS[i].x = a.get(i * 2).getAsInt();
-                ClickGui.PANELS[i].y = a.get(i * 2 + 1).getAsInt();
-            }
+        if (root.get("menu") instanceof JsonArray a && a.size() == 2) {
+            ClickGui.windowX = a.get(0).getAsInt();
+            ClickGui.windowY = a.get(1).getAsInt();
         }
     }
 
@@ -72,12 +70,10 @@ public final class Config {
             }
             root.add(m.name, o);
         }
-        JsonArray panels = new JsonArray();
-        for (ClickGui.Panel p : ClickGui.PANELS) {
-            panels.add(p.x);
-            panels.add(p.y);
-        }
-        root.add("panels", panels);
+        JsonArray menu = new JsonArray();
+        menu.add(ClickGui.windowX);
+        menu.add(ClickGui.windowY);
+        root.add("menu", menu);
         write("settings.json", root);
     }
 

@@ -8,7 +8,7 @@ import nl.glintclient.Setting.Slider;
 import nl.glintclient.Setting.Toggle;
 
 public final class Modules {
-    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "Waypoints", "HUD"};
+    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD"};
     private static final String[] POSITIONS =
             {"Top Left", "Middle Left", "Bottom Left", "Top Right", "Middle Right", "Bottom Right"};
 
@@ -16,26 +16,29 @@ public final class Modules {
     public static final Choice glintStyle = new Choice("Style", "Rainbow", GlintTexture::names);
     public static final Slider glintSpeed = new Slider("Speed", 0, 5, 0.1, 1, "x");
     public static final Slider glintStrength = new Slider("Brightness", 10, 100, 5, 100, "%");
-    public static final Slider glintHueA = new Slider("Color 1", 0, 360, 5, 280, "\u00b0");
-    public static final Slider glintHueB = new Slider("Color 2", 0, 360, 5, 180, "\u00b0");
+    public static final Slider glintHueA = new Slider("Custom color 1", 0, 360, 5, 280, "\u00b0");
+    public static final Slider glintHueB = new Slider("Custom color 2", 0, 360, 5, 180, "\u00b0");
+    public static final Choice glintEffect = new Choice("Effect", "None", "Pulse", "Flash", "Color Cycle", "Sparkle",
+            "Glitch", "Shockwave", "Scanner", "Twist", "Strobe");
+    public static final Slider glintSize = new Slider("Pattern size", 1, 4, 1, 1, "");
+    public static final Toggle glintAll = new Toggle("Glint on all items", false);
     public static final Module GLINT = new Module("Visuals", "Glint", true,
             "Replaces the enchantment glint. Color 1 and 2 belong to the Custom styles.",
-            glintStyle, new Setting.GlintPreview(), glintSpeed, glintStrength, glintHueA, glintHueB);
+            glintStyle, glintEffect, new Setting.GlintPreview(), glintAll, glintSpeed, glintSize, glintStrength, glintHueA, glintHueB);
 
     public static final Choice skyStyle = new Choice("Style", "Galaxy", Skies::names);
-    public static final Slider skyRotation = new Slider("Rotation", 0, 10, 0.5, 1, "x");
+    public static final Slider skyRotation = new Slider("Rotation speed", 0, 10, 0.5, 1, "x");
     public static final Slider skyBrightness = new Slider("Brightness", 10, 100, 5, 100, "%");
-    public static final Toggle skySun = new Toggle("Sun + moon", false);
+    public static final Toggle skySun = new Toggle("Show sun and moon", false);
     public static final Module SKY = new Module("Visuals", "Sky", false,
             "Custom sky. Also lists the skies inside your resource packs.",
             skyStyle, skyRotation, skyBrightness, skySun,
             new Action("Open folder", Skies::openFolder), new Action("Refresh list", Skies::scan));
 
-    public static final Slider swingSlowness = new Slider("Slowness", 1, 15, 0.5, 4, "x");
-    public static final Toggle swingMining = new Toggle("Mining too", true);
+    public static final Slider swingSlowness = new Slider("Slowness", 1, 25, 0.5, 6, "x");
     public static final Module SLOW_SWING = new Module("Visuals", "SlowSwing", false,
-            "Slows down your swing animation. Attack and mining speed stay the same.",
-            swingSlowness, swingMining);
+            "Slower swing when hitting and mining. Damage and mining speed stay the same.",
+            swingSlowness);
 
     public static final Choice hitStyle = new Choice("Style", "Crits", "Magic", "Hearts", "Confetti",
             "Lightning", "Soul", "Blood", "Totem", "Stars");
@@ -45,11 +48,11 @@ public final class Modules {
 
     // Cosmetics
     public static final Choice trailStyle = new Choice("Style", "Rainbow Ribbon", Trails::names);
-    public static final Slider trailLength = new Slider("Length", 0.5, 8, 0.5, 2, "s");
+    public static final Slider trailLength = new Slider("Ribbon length", 0.5, 8, 0.5, 2, "s");
     public static final Slider trailSize = new Slider("Size", 0.2, 3, 0.1, 1, "x");
-    public static final Slider trailAmount = new Slider("Amount", 1, 8, 1, 2, "");
+    public static final Slider trailAmount = new Slider("Particle amount", 1, 8, 1, 2, "");
     public static final Module TRAIL = new Module("Cosmetics", "Trail", false,
-            "Leaves a trail while you move. Length is for ribbons, Amount is for particles. Press F5 to see it well.",
+            "Leaves a trail while you move. Press F5 to see it well.",
             trailStyle, trailLength, trailSize, trailAmount);
 
     public static final Choice haloStyle = new Choice("Style", "Gold", "Rainbow", "White", "Ice", "Demon");
@@ -67,15 +70,38 @@ public final class Modules {
     // Waypoints
     public static final Toggle wpLabels = new Toggle("Labels", true);
     public static final Toggle wpBeams = new Toggle("Beams", true);
-    public static final Toggle wpPath = new Toggle("Arrows", true);
-    public static final Toggle wpDeath = new Toggle("Save deaths", true);
-    public static final Slider wpDistance = new Slider("Range", 100, 10000, 100, 10000, "m");
-    public static final Module WAYPOINTS = new Module("Waypoints", "Waypoints", true,
-            "Save places and get guided to them.",
-            new Action("Open list",
+    public static final Toggle wpPath = new Toggle("Arrows on the ground", true);
+    public static final Toggle wpDeath = new Toggle("Save death location", true);
+    public static final Slider wpDistance = new Slider("Max distance", 100, 10000, 100, 10000, "m");
+    public static final Slider wpFlySpeed = new Slider("Fly speed", 5, 60, 1, 20, " b/s");
+    public static final Module WAYPOINTS = new Module("World", "Waypoints", true,
+            "Save places, get guided to them or fly there.",
+            new Action("Open waypoints / enter coords",
                     () -> Minecraft.getInstance().setScreen(new WaypointScreen())),
-            new Action("Add here", Waypoints::addHere),
-            wpLabels, wpBeams, wpPath, wpDeath, wpDistance);
+            new Action("Save my position", Waypoints::addHere),
+            wpLabels, wpBeams, wpPath, wpDeath, wpFlySpeed, wpDistance);
+
+    public static final Slider freecamSpeed = new Slider("Speed", 2, 60, 1, 14, " b/s");
+    public static final Module FREECAM = new Module("World", "Freecam", false,
+            "Fly around with a loose camera. Singleplayer, or creative mode on a server.", freecamSpeed);
+
+    public static final Toggle espDiamond = new Toggle("Diamond", true);
+    public static final Toggle espDebris = new Toggle("Ancient debris", true);
+    public static final Toggle espEmerald = new Toggle("Emerald", false);
+    public static final Toggle espGold = new Toggle("Gold", false);
+    public static final Toggle espIron = new Toggle("Iron", false);
+    public static final Toggle espRedstone = new Toggle("Redstone", false);
+    public static final Toggle espLapis = new Toggle("Lapis", false);
+    public static final Toggle espCoal = new Toggle("Coal", false);
+    public static final Toggle espChests = new Toggle("Chests and barrels", true);
+    public static final Toggle espSpawners = new Toggle("Spawners", true);
+    public static final Setting.Text espCustom = new Setting.Text("Other blocks");
+    public static final Slider espRange = new Slider("Range", 16, 128, 8, 64, "m");
+    public static final Toggle espFill = new Toggle("Fill", true);
+    public static final Module BLOCK_ESP = new Module("World", "BlockESP", false,
+            "See blocks through walls. Singleplayer, or creative mode on a server. Other blocks: oak_log, tnt",
+            espRange, espFill, espDiamond, espDebris, espEmerald, espGold, espIron, espRedstone, espLapis, espCoal,
+            espChests, espSpawners, espCustom);
 
     // HUD
     public static final Choice listPosition = new Choice("Position", POSITIONS);
@@ -89,9 +115,11 @@ public final class Modules {
             "Shows your coordinates.", coordsPosition);
     public static final Choice themeColor =
             new Choice("Color", "Purple", "Blue", "Cyan", "Green", "Orange", "Red", "Pink", "Rainbow");
+    public static final Choice themeSize = new Choice("Menu size", "Small", "Normal", "Big");
     public static final Module THEME = new Module("HUD", "Theme", true,
-            "Color of the menu.", themeColor, new Action("Reset panels", ClickGui::resetPanels));
+            "Color and size of the menu.", themeColor, themeSize,
+            new Action("Center the menu", ClickGui::center));
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
-            WAYPOINTS, ARRAY_LIST, FPS, COORDS, THEME);
+            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME);
 }

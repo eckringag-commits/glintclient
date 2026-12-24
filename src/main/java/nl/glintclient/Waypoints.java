@@ -81,6 +81,19 @@ public final class Waypoints {
         message("Saved " + w.name);
     }
 
+    /** A place that is not saved, for a one-time trip. */
+    public static Waypoint temporary(double x, double y, double z) {
+        Waypoint w = new Waypoint();
+        w.name = Math.round(x) + " " + Math.round(y) + " " + Math.round(z);
+        w.world = world();
+        w.dimension = dimension();
+        w.x = x;
+        w.y = y;
+        w.z = z;
+        w.color = 0x2EC4FF;
+        return w;
+    }
+
     public static void remove(Waypoint w) {
         ALL.remove(w);
         if (target == w) target = null;
@@ -114,7 +127,7 @@ public final class Waypoints {
             Config.saveWaypoints();
         }
         wasDead = dead;
-        if (target != null && target.dimension.equals(dimension()) && !dead && p.position().distanceTo(target.pos()) < 3) {
+        if (target != null && FlyTo.goal() == null && target.dimension.equals(dimension()) && !dead && p.position().distanceTo(target.pos()) < 3) {
             message("You arrived at " + target.name);
             target = null;
         }
@@ -215,6 +228,9 @@ public final class Waypoints {
                 g.fill(x - half + 3, y + 5, x + half - 3, y + 6, 0xFF000000 | w.color);
                 g.drawString(font, text, x - half + 4, y - 4, 0xFFFFFFFF);
             }
+        }
+        if (FlyTo.goal() != null) {
+            g.drawCenteredString(font, "Flying... sneak to stop", g.guiWidth() / 2, 40, 0xFFFFFFFF);
         }
         if (target == null) return;
 

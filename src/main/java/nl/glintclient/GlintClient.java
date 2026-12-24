@@ -16,6 +16,7 @@ public final class GlintClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        Modules.FREECAM.enabled = false;
         Skies.scan();
 
         KeyMapping.Category category = KeyMapping.Category.register(
@@ -35,6 +36,10 @@ public final class GlintClient implements ClientModInitializer {
                 }
                 m.wasDown = down;
             }
+            Access.tick(mc);
+            Freecam.tick(mc);
+            FlyTo.tick(mc);
+            BlockEsp.tick(mc);
             GlintTexture.tick(mc);
             Skies.tick();
             Cosmetics.tick(mc);

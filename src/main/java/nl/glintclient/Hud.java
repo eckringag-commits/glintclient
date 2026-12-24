@@ -17,6 +17,9 @@ public final class Hud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
         Waypoints.renderHud(g, mc);
+        if (Freecam.active()) {
+            g.drawCenteredString(mc.font, "Freecam", g.guiWidth() / 2, 4, 0xFF000000 | Colors.theme(0));
+        }
         for (String position : Modules.listPosition.options()) {
             List<Line> lines = new ArrayList<>();
             if (Modules.FPS.enabled && Modules.fpsPosition.is(position)) {

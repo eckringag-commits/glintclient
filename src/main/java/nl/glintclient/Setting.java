@@ -139,6 +139,32 @@ public abstract class Setting {
         }
     }
 
+    public static final class Text extends Setting {
+        private String value = "";
+
+        public Text(String name) {
+            super(name);
+        }
+
+        public String get() {
+            return value;
+        }
+
+        public void set(String v) {
+            value = v.length() > 200 ? v.substring(0, 200) : v;
+        }
+
+        @Override
+        public JsonElement save() {
+            return new JsonPrimitive(value);
+        }
+
+        @Override
+        public void load(JsonElement json) {
+            set(json.getAsString());
+        }
+    }
+
     public static final class Action extends Setting {
         public final Runnable run;
 
