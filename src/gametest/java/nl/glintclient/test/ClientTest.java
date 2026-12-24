@@ -23,10 +23,6 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext c) {
-        if (System.getenv("GLINT_LOAD_ONLY") != null) {
-            c.worldBuilder().create().close();
-            return;
-        }
         try {
             Files.createDirectories(Skies.folder());
             BufferedImage pano = new BufferedImage(64, 32, BufferedImage.TYPE_INT_RGB);
