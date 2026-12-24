@@ -16,6 +16,14 @@ jobs:
         with:
           gradle-version: 9.2.1
       - run: gradle build
+      - name: Check that the mixins in the shipped jar are remapped
+        run: |
+          mkdir /tmp/jar && unzip -q build/libs/glintclient-1*.jar -d /tmp/jar
+          for m in SlowSwingMixin SkyMixin; do
+            javap -v -p /tmp/jar/nl/glintclient/mixin/$m.class | grep -E 'method=|targets=|value=\[class' | tee /tmp/m
+            grep -q method_ /tmp/m
+            ! grep -qE 'renderS|renderE|renderD|getCurrent|"swing' /tmp/m
+          done
       - name: Try everything in a real Minecraft
         run: |
           sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri >/dev/null

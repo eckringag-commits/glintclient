@@ -142,6 +142,15 @@ public final class Trails {
         points.add(new Point(here, now, tail.distance + tail.pos.distanceTo(here)));
 
         Style style = style();
+        if (style.shape == Shape.BOLT) {
+            // Longer pieces, otherwise the bolts turn into one white tangle.
+            List<Point> corners = new ArrayList<>();
+            for (Point p : points) {
+                if (corners.isEmpty() || p.distance - corners.getLast().distance > 0.6) corners.add(p);
+            }
+            if (corners.getLast() != points.getLast()) corners.add(points.getLast());
+            points = corners;
+        }
         double size = Modules.trailSize.get();
         long flicker = (long) (now * 20);
         for (int i = 1; i < points.size(); i++) {
@@ -159,9 +168,16 @@ public final class Trails {
             int cb = Colors.palette(style.colors, b.distance * 0.15 - now * 0.3);
 
             switch (style.shape) {
-                case RIBBON -> strip(pose, out, pa.add(0, 0.15, 0), pb.add(0, 0.15, 0),
-                        new Vec3(0, 1.1 * size * fadeA, 0), new Vec3(0, 1.1 * size * fadeB, 0),
-                        Colors.alpha(ca, 0.75 * fadeA), Colors.alpha(cb, 0.75 * fadeB));
+                case RIBBON -> {
+                    // Three upright bands next to each other plus a flat one, so it looks full from every side.
+                    for (int k = -1; k <= 1; k++) {
+                        Vec3 offset = side.scale(k * 0.28 * size).add(0, 0.15, 0);
+                        strip(pose, out, pa.add(offset), pb.add(offset),
+                                new Vec3(0, 1.1 * size * fadeA, 0), new Vec3(0, 1.1 * size * fadeB, 0),
+                                Colors.alpha(ca, 0.4 * fadeA), Colors.alpha(cb, 0.4 * fadeB));
+                    }
+                    flat(pose, out, pa.add(0, 0.15, 0), pb.add(0, 0.15, 0), side, 0.56 * size, ca, cb, fadeA, fadeB);
+                }
                 case WAVE -> {
                     for (int k = 0; k < 3; k++) {
                         double ya = 0.3 + (k * 0.35 + 0.15 * Math.sin(a.distance * 2 + now * 6 + k * 2)) * size;
@@ -169,6 +185,9 @@ public final class Trails {
                         strip(pose, out, pa.add(0, ya, 0), pb.add(0, yb, 0),
                                 new Vec3(0, 0.28 * size * fadeA, 0), new Vec3(0, 0.28 * size * fadeB, 0),
                                 Colors.alpha(ca, 0.8 * fadeA), Colors.alpha(cb, 0.8 * fadeB));
+                        Vec3 sway = side.scale(0.25 * (k - 1) * size);
+                        flat(pose, out, pa.add(0, ya, 0).add(sway), pb.add(0, yb, 0).add(sway), side,
+                                0.3 * size, ca, cb, fadeA, fadeB);
                     }
                 }
                 case HELIX -> {
@@ -193,7 +212,7 @@ public final class Trails {
                     for (int k = 0; k < 3; k++) {
                         Vec3 oa = jitter(i - 1, k, flicker, side, size);
                         Vec3 ob = jitter(i, k, flicker, side, size);
-                        glow(pose, out, pa.add(oa), pb.add(ob), side, 0.035 * size, ca, cb, fadeA, fadeB);
+                        glow(pose, out, pa.add(oa), pb.add(ob), side, 0.022 * size, ca, cb, fadeA, fadeB);
                     }
                 }
             }
@@ -220,6 +239,15 @@ public final class Trails {
             strip(pose, out, a.subtract(up.scale(0.5)), b.subtract(up.scale(0.5)), up, up, colorA, colorB);
             strip(pose, out, a.subtract(across.scale(0.5)), b.subtract(across.scale(0.5)), across, across, colorA, colorB);
         }
+    }
+
+    /** A horizontal band around the middle line. */
+    private static void flat(PoseStack.Pose pose, VertexConsumer out, Vec3 a, Vec3 b, Vec3 side, double width,
+                             int ca, int cb, double fadeA, double fadeB) {
+        Vec3 wa = side.scale(width * fadeA);
+        Vec3 wb = side.scale(width * fadeB);
+        strip(pose, out, a.subtract(wa.scale(0.5)), b.subtract(wb.scale(0.5)), wa, wb,
+                Colors.alpha(ca, 0.6 * fadeA), Colors.alpha(cb, 0.6 * fadeB));
     }
 
     private static void strip(PoseStack.Pose pose, VertexConsumer out, Vec3 a, Vec3 b, Vec3 wideA, Vec3 wideB,
