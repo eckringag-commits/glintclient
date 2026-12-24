@@ -65,7 +65,6 @@ public final class MacCheck {
         boolean keys = w.state().contains("ArrowDown ArrowUp KeyK KeyM Space");
         shot(dir, "test");
 
-        boolean paused = false;
         for (String source : new String[] {"auto", "spotify"}) {
             MediaBridge bridge = new MediaBridge();
             bridge.start(dir, source);
@@ -73,13 +72,6 @@ public final class MacCheck {
             System.out.println("[mac] media " + source + ": song " + bridge.song + ", from " + bridge.from + ", cover " + bridge.cover.length + ", error " + bridge.error);
             if (source.equals("auto")) {
                 check(bridge.song != null && bridge.song.playing(), "music from the browser");
-                bridge.command("PLAYPAUSE");
-                Thread.sleep(3500);
-                System.out.println("[mac] after pause: " + bridge.song);
-                paused = bridge.song != null && !bridge.song.playing();
-                bridge.command("PLAYPAUSE");
-                Thread.sleep(3500);
-                System.out.println("[mac] after play: " + bridge.song);
             }
             bridge.stop();
         }
@@ -99,7 +91,6 @@ public final class MacCheck {
         check(!w.isOpen(), "close");
         System.out.println("[mac] errors: " + Files.readString(dir.resolve("video-error.txt")).strip());
         check(keys, "keys do not arrive");
-        check(paused, "pausing does not work");
         System.out.println("[mac] everything passed");
         System.exit(0);
     }

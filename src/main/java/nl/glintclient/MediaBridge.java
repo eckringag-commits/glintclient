@@ -24,7 +24,6 @@ public final class MediaBridge {
 
     private Process process;
     private String coverUrl = "";
-    private Path folder;
     /** On a Mac: whether the song comes from the Spotify app itself. */
     public volatile String from = "";
     public volatile Song song;
@@ -43,7 +42,6 @@ public final class MediaBridge {
     public synchronized void start(Path folder, String source) {
         if (process != null) return;
         error = null;
-        this.folder = folder;
         if (mac()) {
             try {
                 Path file = MacVideo.script(folder, "media.js");
@@ -129,14 +127,22 @@ public final class MediaBridge {
         }
     }
 
+    /** macOS does not let other programs control the music in a browser; the media keys of the keyboard still can. */
+    public boolean controllable() {
+        return !mac() || song == null || from.equals("app");
+    }
+
     /** NEXT, PREV or PLAYPAUSE. */
     public synchronized void command(String command) {
         if (process == null) return;
         if (mac()) {
+            String action = switch (command) {
+                case "NEXT" -> "next track";
+                case "PREV" -> "previous track";
+                default -> "playpause";
+            };
             try {
-                Path file = MacVideo.script(folder, "media-command.js");
-                new ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", file.toString(), command,
-                        from.equals("app") ? "app" : "system")
+                new ProcessBuilder("/usr/bin/osascript", "-e", "tell application id \"com.spotify.client\" to " + action)
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             } catch (IOException e) {
                 System.err.println("[Glint Client] Media command failed: " + e);

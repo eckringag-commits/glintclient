@@ -34,15 +34,20 @@ public final class Spotify {
         }
         if (running == null) return;
         if (mc.screen == null) {
-            if (Modules.spotifyNext.pressed()) BRIDGE.command("NEXT");
-            if (Modules.spotifyPrevious.pressed()) BRIDGE.command("PREV");
-            if (Modules.spotifyPause.pressed()) BRIDGE.command("PLAYPAUSE");
+            if (Modules.spotifyNext.pressed()) command("NEXT");
+            if (Modules.spotifyPrevious.pressed()) command("PREV");
+            if (Modules.spotifyPause.pressed()) command("PLAYPAUSE");
         }
         byte[] cover = BRIDGE.cover;
         if (cover != shownCover) {
             shownCover = cover;
             hasCover = loadCover(mc, cover);
         }
+    }
+
+    private static void command(String command) {
+        if (BRIDGE.controllable()) BRIDGE.command(command);
+        else Access.message("For music in your browser, use F7, F8 and F9 on your keyboard");
     }
 
     private static boolean loadCover(Minecraft mc, byte[] file) {
