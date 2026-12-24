@@ -140,7 +140,7 @@ public final class Modules {
     public static final Setting.Key shortsPause = new Setting.Key("Play / pause", GLFW.GLFW_KEY_LEFT);
     public static final Setting.Key shortsMute = new Setting.Key("Sound on / off", GLFW.GLFW_KEY_RIGHT);
     public static final Module SHORTS = new Module("Media", "Shorts", false,
-            "A video window on top of the game. Log in there yourself, once. Windows only, not in fullscreen.",
+            "Videos in a window on top of the game. Click it to log in. Windows only, no fullscreen.",
             shortsSite, shortsPlace, shortsSize, shortsNext, shortsPrevious, shortsPause, shortsMute);
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, TRAIL, HALO, WINGS,
