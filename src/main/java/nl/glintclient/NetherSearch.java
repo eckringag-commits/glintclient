@@ -98,8 +98,9 @@ public final class NetherSearch {
             if (arrow != null && Waypoints.target == arrow) Waypoints.target = null;
             return;
         }
-        // Your own waypoints and fortresses go first.
-        if (Waypoints.target != null && Waypoints.target != arrow) return;
+        // Your own waypoints and fortresses go first, unless they are in another dimension.
+        if (Waypoints.target != null && Waypoints.target != arrow
+                && Waypoints.target.dimension.equals(Waypoints.dimension())) return;
         arrow = Waypoints.temporary(middle(ChunkPos.getX(next)), p.getBlockY(), middle(ChunkPos.getZ(next)));
         arrow.name = "Search here";
         arrow.color = 0xFFC040;

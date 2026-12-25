@@ -353,6 +353,7 @@ public final class ClientTest implements FabricClientGameTest {
         System.out.println("[test] haze ends at " + nl.glintclient.Fortress.fogEnd + ", square still open " + secret
                 + ", target " + c.computeOnClient(mc -> Waypoints.target == null ? null : Waypoints.target.name + " " + Waypoints.target.x + " " + Waypoints.target.z));
         check(secret, "the search gave away a hidden fortress");
+        check(c.computeOnClient(mc -> Waypoints.target.name).equals("Search here"), "the search arrow");
         check(fortresses(c) == before, "a hidden fortress was given away");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3031 3022 94 3031 minecraft:air");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3032 3022 94 3032 minecraft:air");
