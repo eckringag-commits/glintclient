@@ -22,6 +22,13 @@ public abstract class FogMixin {
             data.environmentalStart = 10_000;
             data.environmentalEnd = 20_000;
         }
+        if (Modules.HAZE.enabled) {
+            float far = Modules.hazeDistance.f();
+            data.environmentalStart = far * 0.08f;
+            data.environmentalEnd = far;
+            data.skyEnd = far;
+            data.cloudEnd = far * 2;
+        }
         Fortress.fogEnd = data.environmentalEnd;
     }
 }

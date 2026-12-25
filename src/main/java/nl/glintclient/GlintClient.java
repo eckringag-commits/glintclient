@@ -71,7 +71,10 @@ public final class GlintClient implements ClientModInitializer {
         });
 
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-            if (renderer instanceof AvatarRenderer<?> avatar) helper.register(new Wings(avatar));
+            if (renderer instanceof AvatarRenderer<?> avatar) {
+                helper.register(new Wings(avatar));
+                helper.register(new Extras(avatar));
+            }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glintclient", "hud"), Hud::render);
         WorldRenderEvents.END_MAIN.register(WorldRender::render);

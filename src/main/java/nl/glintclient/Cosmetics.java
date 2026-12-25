@@ -27,7 +27,7 @@ public final class Cosmetics {
         if (mc.options.getCameraType().isFirstPerson()) return;
         haloAngle += 0.05 * Modules.haloSpeed.get();
         flapPhase += 0.15 * Modules.wingSpeed.get();
-        if (Modules.HALO.enabled && ticks % 2 == 0) halo(level, player);
+        if (Modules.HALO.enabled && !Extras.solidHalo() && ticks % 2 == 0) halo(level, player);
         if (Modules.WINGS.enabled && !Wings.solid() && ticks % 4 == 0) wings(level, player);
     }
 

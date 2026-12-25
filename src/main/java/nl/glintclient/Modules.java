@@ -30,10 +30,14 @@ public final class Modules {
     public static final Choice skyStyle = new Choice("Style", "Galaxy", Skies::names);
     public static final Slider skyRotation = new Slider("Rotation speed", 0, 10, 0.5, 1, "x");
     public static final Slider skyBrightness = new Slider("Brightness", 10, 100, 5, 100, "%");
+    public static final Slider skyTop = new Slider("Custom: top", 0, 360, 5, 250, "\u00b0");
+    public static final Slider skyHorizon = new Slider("Custom: horizon", 0, 360, 5, 320, "\u00b0");
+    public static final Slider skyVivid = new Slider("Custom: color", 0, 100, 5, 70, "%");
+    public static final Toggle skyStars = new Toggle("Custom: stars", true);
     public static final Toggle skySun = new Toggle("Show sun and moon", false);
     public static final Module SKY = new Module("Visuals", "Sky", false,
-            "Custom sky. Also lists the skies inside your resource packs.",
-            skyStyle, skyRotation, skyBrightness, skySun,
+            "Skies and sky colors. Choose Custom Colors to mix your own. Also lists skies in your packs.",
+            skyStyle, skyTop, skyHorizon, skyVivid, skyStars, skyRotation, skyBrightness, skySun,
             new Action("Open folder", Skies::openFolder), new Action("Refresh list", Skies::scan));
 
     public static final Slider swingSlowness = new Slider("Slowness", 1, 25, 0.5, 6, "x");
@@ -51,6 +55,16 @@ public final class Modules {
 
     public static final Module CLEAR_VIEW = new Module("Visuals", "ClearView", false,
             "No haze in the air, so you see as far as your render distance. Great in the Nether.");
+
+    public static final Choice hazeColor = new Choice("Color", "Purple", "Pink", "Red", "Orange", "Gold", "Green", "Cyan",
+            "Blue", "White", "Black", "Rainbow", "Custom");
+    public static final Slider hazeDistance = new Slider("Distance", 16, 320, 8, 120, "m");
+    public static final Slider hazeStrength = new Slider("Strength", 10, 100, 5, 90, "%");
+    public static final Slider hazeHue = new Slider("Custom color", 0, 360, 5, 280, "\u00b0");
+    public static final Toggle hazeNight = new Toggle("Darker at night", true);
+    public static final Module HAZE = new Module("Visuals", "Haze", false,
+            "Colored haze in the distance. Goes before ClearView.",
+            hazeColor, hazeDistance, hazeStrength, hazeHue, hazeNight);
 
     public static final Toggle boxPlayers = new Toggle("Players", true);
     public static final Toggle boxMobs = new Toggle("Mobs", true);
@@ -73,11 +87,27 @@ public final class Modules {
             "Leaves a trail while you move. Press F5 to see it well.",
             trailStyle, trailLength, trailSize, trailAmount);
 
-    public static final Choice haloStyle = new Choice("Style", "Gold", "Rainbow", "White", "Ice", "Demon");
+    public static final Choice haloStyle = new Choice("Style", "Gold", "Rainbow", "White", "Ice", "Demon",
+            "Galaxy", "Custom");
+    public static final Choice haloShape = new Choice("Shape", "Ring", "Double", "Crown", "Broken", "Planets");
+    public static final Choice haloType = new Choice("Type", "3D", "Particles");
+    public static final Slider haloHue = new Slider("Custom color", 0, 360, 5, 280, "\u00b0");
     public static final Slider haloSize = new Slider("Size", 0.5, 3, 0.1, 1, "x");
     public static final Slider haloSpeed = new Slider("Speed", 0, 5, 0.1, 1, "x");
     public static final Module HALO = new Module("Cosmetics", "Halo", false,
-            "A ring above your head. Visible in third person (F5).", haloStyle, haloSize, haloSpeed);
+            "A ring above your head. Visible in third person (F5).",
+            haloStyle, haloShape, haloType, haloSize, haloSpeed, haloHue);
+
+    public static final Choice auraStyle = new Choice("Style", "Flames", "Rings", "Spiral", "Orbs", "Magic Circle", "Shield");
+    public static final Choice auraColor = new Choice("Color", "Purple", "Gold", "Fire", "Ice", "Soul", "Toxic", "Blood",
+            "Rainbow", "Custom");
+    public static final Slider auraSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
+    public static final Slider auraSpeed = new Slider("Speed", 0, 4, 0.1, 1, "x");
+    public static final Slider auraStrength = new Slider("Brightness", 10, 100, 5, 85, "%");
+    public static final Slider auraHue = new Slider("Custom color", 0, 360, 5, 180, "\u00b0");
+    public static final Module AURA = new Module("Cosmetics", "Aura", false,
+            "A glow around you, only for looks. Visible in third person (F5).",
+            auraStyle, auraColor, auraSize, auraSpeed, auraStrength, auraHue);
 
     public static final Choice wingType = new Choice("Type", "3D", "Particles");
     public static final Choice wingStyle = new Choice("Style", "Angel", "Demon", "Dragon", "Rainbow", "Ice", "Crystal", "Galaxy",
@@ -231,7 +261,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, CLEAR_VIEW, HITBOXES, TRAIL, HALO, WINGS, CAPE,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, CLEAR_VIEW, HAZE, HITBOXES, TRAIL, HALO, AURA, WINGS, CAPE,
             WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

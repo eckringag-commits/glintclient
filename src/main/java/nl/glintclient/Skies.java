@@ -44,7 +44,8 @@ import org.joml.Vector4f;
 public final class Skies {
     private static final int FACE = 512;
     private static final List<String> BUILT_IN = List.of("Galaxy", "Starry Night", "Aurora", "Sunset", "Vaporwave",
-            "Blood Moon", "Cotton Candy", "Emerald Nebula", "Deep Space");
+            "Blood Moon", "Cotton Candy", "Emerald Nebula", "Deep Space", "Custom Colors", "Purple Sky", "Pink Sky",
+            "Blue Sky", "Green Sky", "Red Sky", "Golden Sky", "Teal Sky", "Black Sky");
 
     /** Where a sky image lives: a normal file, or a file inside a zip. */
     private record Source(Path file, String entry, boolean fromPack) {
@@ -63,6 +64,7 @@ public final class Skies {
     /** The style that was last requested, and the one that is on screen. */
     private static String requested;
     private static String loaded;
+    private static String loadedKey;
     private static SkyTexture texture;
     private static GpuBuffer cube;
     private static double angle;
@@ -171,7 +173,8 @@ public final class Skies {
                 NativeImage image = loading.join();
                 if (texture != null) texture.close();
                 texture = new SkyTexture(image);
-                loaded = requested;
+                loadedKey = requested;
+                loaded = requested.substring(0, requested.indexOf('|'));
                 error = null;
             } catch (RuntimeException e) {
                 Throwable cause = e.getCause() == null ? e : e.getCause();
@@ -181,9 +184,13 @@ public final class Skies {
             loading = null;
         }
         String wanted = Modules.skyStyle.get();
-        if (!Modules.SKY.enabled || loading != null || wanted.equals(requested)) return;
-        requested = wanted;
-        if (wanted.equals(loaded)) return;
+        String key = wanted + '|';
+        if (wanted.equals("Custom Colors")) {
+            key += Modules.skyTop.get() + " " + Modules.skyHorizon.get() + " " + Modules.skyVivid.get() + " " + Modules.skyStars.on;
+        }
+        if (!Modules.SKY.enabled || loading != null || key.equals(requested)) return;
+        requested = key;
+        if (key.equals(loadedKey)) return;
         Source source = found.get(wanted);
         loading = CompletableFuture.supplyAsync(() -> source == null ? paint(wanted) : read(source));
     }
@@ -274,6 +281,10 @@ public final class Skies {
     // ---- Built-in skies ----
 
     private static NativeImage paint(String name) {
+        double vivid = Modules.skyVivid.get() / 100;
+        int top = Colors.hsb(Modules.skyTop.get() / 360, vivid, 0.45);
+        int horizon = Colors.hsb(Modules.skyHorizon.get() / 360, vivid * 0.8, 1);
+        boolean stars = Modules.skyStars.on;
         return cube(d -> switch (name) {
             case "Starry Night" -> add(gradient(d.y, 0x1B2A5C, 0x0A1030, 0x03050F), stars(d, 0.35));
             case "Aurora" -> add(add(gradient(d.y, 0x0A2A3A, 0x061028, 0x02040C), stars(d, 0.2)), aurora(d));
@@ -284,6 +295,18 @@ public final class Skies {
                     stars(d, 0.12)), clouds(d, 0x601018, 0.4));
             case "Cotton Candy" -> add(gradient(d.y, 0xFFC0E0, 0xB0B8FF, 0x78B0F0), clouds(d, 0x503848, 0.9));
             case "Emerald Nebula" -> nebula(d, 0x021008, 0x10B060, 0x40FFD0);
+            case "Custom Colors" -> {
+                int color = gradient(d.y, horizon, Colors.lerp(horizon, top, 0.55), top);
+                yield stars ? add(color, stars(d, 0.15 * Math.clamp(d.y * 3, 0, 1))) : color;
+            }
+            case "Purple Sky" -> gradient(d.y, 0xE0B0FF, 0x9A50E8, 0x3A1488);
+            case "Pink Sky" -> gradient(d.y, 0xFFD8EC, 0xFF90C8, 0xC04090);
+            case "Blue Sky" -> gradient(d.y, 0xB0E0FF, 0x4098FF, 0x1040B0);
+            case "Green Sky" -> gradient(d.y, 0xD0FFD0, 0x50D080, 0x0A6040);
+            case "Red Sky" -> gradient(d.y, 0xFFB090, 0xE03030, 0x500818);
+            case "Golden Sky" -> gradient(d.y, 0xFFF4C0, 0xFFC040, 0xC06810);
+            case "Teal Sky" -> gradient(d.y, 0xC8FFF4, 0x30C8C0, 0x085868);
+            case "Black Sky" -> gradient(d.y, 0x202028, 0x0A0A10, 0x000000);
             case "Deep Space" -> nebula(d, 0x010106, 0x101C50, 0x305090);
             default -> nebula(d, 0x06031A, 0x6A20C8, 0xFF50B0);
         });

@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /** Real wings on your back that move with your elytra. Only you can see them. */
 public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("glintclient", "wings");
-    private static final int FULL = 0xF000F0;
+    static final int FULL = 0xF000F0;
     private static boolean loaded;
 
     // Movement: folded 0, wide open 1. Everything glides to its goal.
@@ -46,7 +46,7 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
         return Modules.WINGS.enabled && Modules.wingType.is("3D");
     }
 
-    private static boolean own(HumanoidRenderState state) {
+    static boolean own(HumanoidRenderState state) {
         LocalPlayer p = Minecraft.getInstance().player;
         return p != null && state instanceof AvatarRenderState a && a.id == p.getId();
     }
@@ -136,7 +136,7 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
     }
 
     /** Writes flat faces with a normal, so the light of the world falls on them. */
-    private record Pen(PoseStack.Pose pose, VertexConsumer out, int light, boolean mirrored) {
+    record Pen(PoseStack.Pose pose, VertexConsumer out, int light, boolean mirrored) {
         /** Four points of x, y, z. */
         void face(double[] a, double[] b, double[] c, double[] d, int ca, int cb, float u0, float u1, float v0, float v1) {
             double ux = c[0] - a[0];

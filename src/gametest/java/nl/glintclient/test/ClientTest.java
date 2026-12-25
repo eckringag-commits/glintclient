@@ -688,6 +688,40 @@ public final class ClientTest implements FabricClientGameTest {
         server.runCommand("item replace entity @a armor.chest with minecraft:elytra[enchantment_glint_override=true]");
         c.waitTicks(30);
         c.runOnClient(mc -> Modules.wingGlint.on = false);
+        c.runOnClient(mc -> {
+            Modules.WINGS.enabled = false;
+            Modules.HALO.enabled = true;
+            Modules.AURA.enabled = true;
+        });
+        for (int i = 0; i < Modules.auraStyle.options().size(); i++) {
+            int n = i;
+            c.runOnClient(mc -> {
+                Modules.auraStyle.set(Modules.auraStyle.options().get(n));
+                Modules.auraColor.set(Modules.auraColor.options().get(n));
+                Modules.haloShape.set(Modules.haloShape.options().get(n % 5));
+                Modules.haloStyle.set(Modules.haloStyle.options().get(n));
+            });
+            c.waitTicks(4);
+            c.takeScreenshot("aura-" + n);
+        }
+        c.runOnClient(mc -> {
+            Modules.HALO.enabled = false;
+            Modules.AURA.enabled = false;
+            Modules.HAZE.enabled = true;
+            Modules.hazeDistance.set(48);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        });
+        c.waitTicks(5);
+        c.takeScreenshot("haze");
+        double end = nl.glintclient.Fortress.fogEnd;
+        System.out.println("[test] haze ends at " + end);
+        check(end == 48, "haze distance");
+        c.runOnClient(mc -> {
+            Modules.HAZE.enabled = false;
+            Modules.WINGS.enabled = true;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        });
+        c.waitTicks(3);
         for (String style : Modules.wingStyle.options()) {
             c.runOnClient(mc -> Modules.wingStyle.set(style));
             c.waitTicks(4);

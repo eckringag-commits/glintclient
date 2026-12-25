@@ -4,6 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "client": ["SlowSwingMixin", "SkyMixin", "HandMixin", "CameraMixin", "KeyboardInputMixin", "EntityMixin",
     "MinecraftMixin", "GameRendererMixin", "ItemStackMixin", "RenderTypeAccessor",
-    "PlayerMixin", "BlockStateMixin", "BlockMixin", "FluidMixin", "LightTextureMixin", "FogMixin", "SkinMixin", "ElytraMixin"],
+    "PlayerMixin", "BlockStateMixin", "BlockMixin", "FluidMixin", "LightTextureMixin", "FogMixin", "FogColorMixin", "SkinMixin", "ElytraMixin"],
   "injectors": { "defaultRequire": 1 }
 }
