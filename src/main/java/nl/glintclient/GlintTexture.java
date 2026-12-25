@@ -4,13 +4,14 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /** Replaces both vanilla glint textures with an animated one. */
 public final class GlintTexture extends DynamicTexture {
-    private enum Pattern { WAVES, PLASMA, BOLTS, STARS, RAIN, STRIPES, RINGS, SCALES, CELLS, CHECKER }
+    private enum Pattern { WAVES, PLASMA, BOLTS, STARS, RAIN, STRIPES, RINGS, SCALES, CELLS, CHECKER, HEX, FLAMES, HEARTS, CIRCUIT, BUBBLES, SILK }
 
     private record Style(String name, Pattern pattern, int... colors) {
     }
@@ -65,6 +66,26 @@ public final class GlintTexture extends DynamicTexture {
             new Style("Nether", Pattern.PLASMA, 0x700010, 0xFF5000, 0x400030),
             new Style("Bubblegum", Pattern.RINGS, 0xFF60C0, 0xFFC0E8, 0x60D0FF),
             new Style("Shadow", Pattern.WAVES, 0x200030, 0x7030A0, 0x101010),
+            new Style("Dragon Fire", Pattern.FLAMES, 0x300000, 0xE02000, 0xFF8000, 0xFFE070),
+            new Style("Blue Flames", Pattern.FLAMES, 0x000840, 0x0050FF, 0x20C0FF, 0xE0FFFF),
+            new Style("Purple Flames", Pattern.FLAMES, 0x180030, 0x7010E0, 0xE040FF, 0xFFD0FF),
+            new Style("Hex Shield", Pattern.HEX, 0x00A0FF, 0x60FFFF, 0x0040C0),
+            new Style("Hex Gold", Pattern.HEX, 0xFFA000, 0xFFF080, 0xC05000),
+            new Style("Hex Rainbow", Pattern.HEX, RAINBOW),
+            new Style("Liquid Silk", Pattern.SILK, 0xFF40A0, 0x8040FF, 0x40C0FF),
+            new Style("Liquid Gold", Pattern.SILK, 0xFFB000, 0xFFF8C0, 0xD07000),
+            new Style("Liquid Rainbow", Pattern.SILK, RAINBOW),
+            new Style("Black Ice", Pattern.SILK, 0x103050, 0x80E0FF, 0x204080),
+            new Style("Hearts", Pattern.HEARTS, 0xFF2060, 0xFF80B0, 0xE00040),
+            new Style("Rainbow Hearts", Pattern.HEARTS, RAINBOW),
+            new Style("Circuit", Pattern.CIRCUIT, 0x00FF80, 0x80FFC0),
+            new Style("Cyber", Pattern.CIRCUIT, 0xFF20C0, 0x20E0FF, 0xFFE020),
+            new Style("Bubbles", Pattern.BUBBLES, 0x40C0FF, 0xC0F8FF, 0x4080FF),
+            new Style("Rainbow Bubbles", Pattern.BUBBLES, RAINBOW),
+            new Style("Custom Flames", Pattern.FLAMES, CUSTOM),
+            new Style("Custom Hex", Pattern.HEX, CUSTOM),
+            new Style("Custom Silk", Pattern.SILK, CUSTOM),
+            new Style("Custom Hearts", Pattern.HEARTS, CUSTOM),
             new Style("Custom Crystal", Pattern.CELLS, CUSTOM),
             new Style("Custom Waves", Pattern.WAVES, CUSTOM),
             new Style("Custom Plasma", Pattern.PLASMA, CUSTOM),
@@ -72,7 +93,7 @@ public final class GlintTexture extends DynamicTexture {
             new Style("Custom Rings", Pattern.RINGS, CUSTOM));
     private static final List<String> NAMES = STYLES.stream().map(Style::name).toList();
 
-    private static final int SIZE = 64;
+    private static final int SIZE = 128;
     private static final double TAU = Math.PI * 2;
     public static final Identifier ITEM =
             Identifier.withDefaultNamespace("textures/misc/enchanted_glint_item.png");
@@ -122,11 +143,11 @@ public final class GlintTexture extends DynamicTexture {
         int index = Math.max(0, NAMES.indexOf(Modules.glintStyle.get()));
         Style style = STYLES.get(index);
         double strength = Modules.glintStrength.get() / 100;
-        for (int y = 0; y < SIZE; y++) {
+        IntStream.range(0, SIZE).parallel().forEach(y -> {
             for (int x = 0; x < SIZE; x++) {
                 FRAME[y * SIZE + x] = color(style, x, y, strength);
             }
-        }
+        });
         item.show(1);
         armor.show(0.75);
     }
@@ -179,7 +200,7 @@ public final class GlintTexture extends DynamicTexture {
             case STARS -> {
                 hue = 0.25 * wave(u + t * 0.5) + 0.25 * wave(v - t * 0.3) + 0.5;
                 light = 0.35 + 0.25 * wave(u + v + t * 0.5);
-                int hash = hash(x, y);
+                int hash = hash(x / 2, y / 2);
                 if (hash % 53 == 0) {
                     double twinkle = 0.5 + 0.5 * wave(t * 2 + hash % 97 / 97.0);
                     white = twinkle > 0.4;
@@ -187,7 +208,7 @@ public final class GlintTexture extends DynamicTexture {
                 }
             }
             case RAIN -> {
-                int column = x / 4;
+                int column = x * 16 / SIZE;
                 double head = v - t * (1 + column % 3) - hash(column, 7) % 100 / 100.0;
                 head -= Math.floor(head);
                 hue = column / 16.0;
@@ -219,6 +240,69 @@ public final class GlintTexture extends DynamicTexture {
                 hue = r + t * 0.3;
                 light = 0.15 + 0.85 * Math.pow(0.5 + 0.5 * wave(t + r * 7), 2);
             }
+            case HEX -> {
+                double[] h = hex(u * 7, v * 4 * 1.7320508, size);
+                double r = hash((int) h[1], (int) h[2]) % 1000 / 1000.0;
+                hue = 0.5 * (u + v) + t * 0.5;
+                light = 0.1 + 0.9 * Math.exp(-h[0] * 16) + 0.55 * Math.pow(0.5 + 0.5 * wave(t + r), 6);
+            }
+            case FLAMES -> {
+                double s = wave(3 * u + 0.25 * wave(2 * v + 2 * t)) + wave(2 * u - 0.2 * wave(3 * v + 3 * t))
+                        + 0.6 * wave(5 * u + 0.3 * wave(v + 2 * t) + 0.5);
+                double heat = Math.clamp(0.5 + 0.22 * s + 0.2 * wave(v + t * 1.5 + 0.2 * wave(2 * u)), 0, 1);
+                hue = heat * 0.74;
+                light = 0.08 + Math.pow(heat, 1.6);
+            }
+            case HEARTS -> {
+                double gx = u * 4;
+                int column = (int) Math.floor(gx);
+                double gy = v * 4 + t * (1 + Math.floorMod(column, 2)) * 2;
+                int row = (int) Math.floor(gy);
+                double r = hash(Math.floorMod(column, size * 4), Math.floorMod(row, size * 4)) % 1000 / 1000.0;
+                double zoom = 3.1 - 0.6 * wave(t * 2 + r);
+                double hx = (gx - column - 0.5) * zoom;
+                double hy = (0.5 - (gy - row)) * zoom + 0.1;
+                double k = hx * hx + hy * hy - 1;
+                double f = k * k * k - hx * hx * hy * hy * hy;
+                hue = r + t * 0.3;
+                light = 0.1 + (f < 0 ? 0.9 : 0.5 * Math.exp(-f * 3));
+            }
+            case CIRCUIT -> {
+                double gx = u * 8;
+                double gy = v * 8;
+                int ix = (int) Math.floor(gx);
+                int iy = (int) Math.floor(gy);
+                int h = hash(Math.floorMod(ix, size * 8), Math.floorMod(iy, size * 8));
+                double fx = gx - ix - 0.5;
+                double fy = gy - iy - 0.5;
+                boolean across = h % 2 == 0;
+                double line = Math.exp(-Math.pow((across ? fy : fx) * 11, 2));
+                double pulse = Math.pow(0.5 + 0.5 * wave((across ? u : v) * 2 - t * 2 + h / 7 % 10 / 10.0), 8);
+                double dot = h % 5 == 0 ? Math.exp(-Math.pow((Math.hypot(fx, fy) - 0.22) * 14, 2)) : 0;
+                hue = h % 97 / 97.0 + t * 0.2;
+                light = 0.06 + line * (0.3 + 0.9 * pulse) + dot * 0.8;
+            }
+            case BUBBLES -> {
+                double gx = u * 5;
+                int column = (int) Math.floor(gx);
+                double gy = v * 5 + t * (1 + hash(Math.floorMod(column, size * 5), 3) % 3);
+                int row = (int) Math.floor(gy);
+                double r = hash(Math.floorMod(column, size * 5), Math.floorMod(row, size * 5)) % 1000 / 1000.0;
+                double bx = gx - column - 0.5 + 0.1 * wave(t + r);
+                double by = gy - row - 0.5;
+                double radius = 0.15 + 0.22 * r;
+                double d = Math.hypot(bx, by);
+                hue = r + d + t * 0.3;
+                light = 0.1 + Math.exp(-Math.pow((d - radius) * 20, 2)) + (d < radius ? 0.25 : 0)
+                        + Math.exp(-Math.pow(Math.hypot(bx + radius * 0.4, by + radius * 0.4) * 16, 2));
+            }
+            case SILK -> {
+                double a = u + 0.22 * wave(v + t * 0.5) + 0.1 * wave(2 * v + u - t * 0.7);
+                double b = v + 0.2 * wave(a - t * 0.4) + 0.08 * wave(3 * u - v + t * 0.6);
+                hue = 0.35 * wave(a) + 0.35 * wave(b) + t * 0.4;
+                double fold = 0.5 + 0.5 * wave(2 * a + b);
+                light = 0.18 + 0.4 * fold + 0.75 * Math.pow(0.5 + 0.5 * wave(3 * b + a), 9);
+            }
             default -> {
                 double p = 0.5 + 0.5 * wave(2 * u + v + t);
                 double q = 0.5 + 0.5 * wave(u - 2 * v - t * 0.6);
@@ -235,7 +319,7 @@ public final class GlintTexture extends DynamicTexture {
             case "Strobe" -> light *= beat < 0.5 ? 1 : 0.1;
             case "Color Cycle" -> hue = hue * 0.15 + t;
             case "Sparkle" -> {
-                if (hash(x + (int) (t * 10) * 131, y) % 90 == 0) {
+                if (hash(x / 2 + (int) (t * 10) * 131, y / 2) % 90 == 0) {
                     white = true;
                     light = 1;
                 }
@@ -256,6 +340,25 @@ public final class GlintTexture extends DynamicTexture {
         }
         int rgb = white ? 0xFFFFFF : Colors.palette(style.colors, hue);
         return Colors.lerp(0, rgb, Math.clamp(light, 0, 1) * strength);
+    }
+
+    /** Distance to the edge of a hexagon, and which one it is. */
+    private static double[] hex(double x, double y, int size) {
+        double h = 1.7320508;
+        double ax = Math.floor(x);
+        double ay = Math.floor(y / h);
+        double bx = Math.floor(x - 0.5);
+        double by = Math.floor(y / h - 0.5);
+        double px = x - ax - 0.5;
+        double py = y - (ay + 0.5) * h;
+        double qx = x - bx - 1;
+        double qy = y - (by + 1) * h;
+        boolean first = px * px + py * py < qx * qx + qy * qy;
+        double dx = Math.abs(first ? px : qx);
+        double dy = Math.abs(first ? py : qy);
+        double edge = 0.5 - Math.max(dx, dx * 0.5 + dy * 0.8660254);
+        return new double[] {edge, Math.floorMod((long) (first ? ax : bx), 7 * size) + (first ? 0 : 500),
+                Math.floorMod((long) (first ? ay : by), 4 * size)};
     }
 
     /** Distance to the nearest crack and a fixed random value per cell; repeats after "wrap" cells. */

@@ -50,6 +50,11 @@ public final class WorldRender {
             if (Modules.WAYPOINTS.enabled) Waypoints.render(stack.last(), out, camera.position(), mc.player, partial);
             finish(context, type);
         }
+        if (Modules.HITBOXES.enabled && mc.level != null) {
+            RenderType type = RenderTypes.lines();
+            Hitboxes.render(stack, context.consumers().getBuffer(type), camera.position(), partial);
+            finish(context, type);
+        }
         if (BlockEsp.count() > 0) {
             if (seeThrough == null) {
                 seeThrough = RenderTypeAccessor.glintclient$create("glintclient_see_through",

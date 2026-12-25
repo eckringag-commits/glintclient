@@ -22,6 +22,10 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Soundboard**: your own sounds on a key, also in [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat)
 - **Sandbox**: Fly, Noclip, Speed, NoFall, FastMine, AutoFarm, Xray, MobOutline and BaseFinder for your own worlds. See [SANDBOX.md](SANDBOX.md)
 - **Fullbright**
+- **Hitboxes**: colored hitboxes like F3 + B, not through walls
+- **Wings**: real 3D wings that open, flap and dive with your elytra
+- **Cape**: any official cape or your own picture, only on your own screen
+- **Theme > Update Glint Client**: installs the newest release
 - **ClearView**: no haze, so you see as far as your render distance
 - **NetherSearch**: remembers which parts of the Nether you have searched and points at the nearest new one
 - **FortressFinder**: the nearest Nether fortress in singleplayer; on servers it marks a fortress once you can see it. Also puts it on Xaero's Minimap

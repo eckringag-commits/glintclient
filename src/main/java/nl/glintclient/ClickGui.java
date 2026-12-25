@@ -20,6 +20,9 @@ import org.lwjgl.glfw.GLFW;
  * settings, which open in a window of their own. The cross, Esc, another right-click or a click outside closes that.
  */
 public final class ClickGui extends ScaledScreen {
+    /** News from the updater; stays until you restart. */
+    public static volatile String notice;
+
     public static final class Panel {
         final String title;
         /** -1 means: use the default place. */
@@ -207,6 +210,7 @@ public final class ClickGui extends ScaledScreen {
                 : "Left click: toggle    Right click: settings    Type to search";
         Module hovered = open == null ? moduleAt(mx, my) : null;
         if (hovered != null) hint = hovered.description;
+        if (notice != null) hint = notice;
         g.drawCenteredString(font, fit(hint, viewWidth() - 10), viewWidth() / 2, viewHeight() - 11, 0xFFB4B4B4);
 
         if (open != null) {

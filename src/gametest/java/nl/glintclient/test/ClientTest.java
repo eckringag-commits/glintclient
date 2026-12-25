@@ -81,6 +81,8 @@ public final class ClientTest implements FabricClientGameTest {
             }
             c.runOnClient(mc -> Modules.glintStyle.set("Galaxy"));
 
+            cosmetics(c, world.getServer());
+
             // Every sky has to load, including the ones from a folder and a pack.
             check(Skies.names().contains("My Panorama"), "sky from folder missing: " + Skies.names());
             check(Skies.names().contains("TestPack/sky1"), "sky from pack missing: " + Skies.names());
@@ -640,5 +642,126 @@ public final class ClientTest implements FabricClientGameTest {
 
     private static void check(boolean ok, String message) {
         if (!ok) throw new AssertionError(message);
+    }
+
+    /** Capes, 3D wings and hitboxes. */
+    private static void cosmetics(ClientGameTestContext c, TestServerContext server) {
+        c.runOnClient(mc -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            Modules.CAPE.enabled = true;
+        });
+        server.runCommand("item replace entity @a armor.chest with minecraft:air");
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String cape : nl.glintclient.Capes.names()) {
+            c.runOnClient(mc -> Modules.capeStyle.set(cape));
+            boolean ok = false;
+            for (int i = 0; i < 100 && !ok; i++) {
+                ok = c.computeOnClient(mc -> nl.glintclient.Capes.get(cape) != null);
+                c.waitTick();
+            }
+            if (!ok) missing.add(cape);
+        }
+        System.out.println("[test] capes " + nl.glintclient.Capes.names().size() + ", missing " + missing);
+        c.runOnClient(mc -> Modules.capeStyle.set("Migrator"));
+        c.waitTicks(3);
+        check(c.computeOnClient(mc -> mc.player.getSkin().cape() != null), "own cape");
+        c.takeScreenshot("cape");
+        c.runOnClient(mc -> Modules.CAPE.enabled = false);
+
+        c.runOnClient(mc -> Modules.WINGS.enabled = true);
+        server.runCommand("summon minecraft:pig 3 ~ 9 {NoAI:1b}");
+        server.runCommand("item replace entity @a armor.chest with minecraft:elytra[enchantment_glint_override=true]");
+        c.waitTicks(30);
+        c.runOnClient(mc -> Modules.wingGlint.on = false);
+        for (String style : Modules.wingStyle.options()) {
+            c.runOnClient(mc -> Modules.wingStyle.set(style));
+            c.waitTicks(4);
+            c.takeScreenshot("wing-" + style);
+        }
+        float folded = nl.glintclient.Wings.openness();
+        c.runOnClient(mc -> Modules.wingStyle.set("Angel"));
+        double[] home = c.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+        server.runCommand("gamemode creative @a");
+        server.runCommand("execute as @a at @s run tp @s ~ 160 ~ 0 5");
+        c.waitTicks(6);
+        c.runOnClient(mc -> {
+            mc.player.startFallFlying();
+            mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
+                    net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+        });
+        String[] styles = {"Angel", "Dragon", "Crystal", "Galaxy"};
+        for (String style : styles) {
+            c.runOnClient(mc -> Modules.wingStyle.set(style));
+            c.waitTicks(12);
+            c.takeScreenshot("glide-" + style);
+        }
+        boolean gliding = c.computeOnClient(mc -> mc.player.isFallFlying());
+        System.out.println("[test] wings folded " + folded + ", gliding " + gliding + " " + nl.glintclient.Wings.openness());
+        c.runOnClient(mc -> {
+            Modules.wingGlint.on = true;
+            Modules.glintStyle.set("Hex Rainbow");
+        });
+        c.waitTicks(4);
+        c.takeScreenshot("glide-glint");
+        c.runOnClient(mc -> mc.player.setXRot(75));
+        c.waitTicks(12);
+        float dive = nl.glintclient.Wings.openness();
+        c.takeScreenshot("glide-dive");
+        System.out.println("[test] wings in a dive " + dive);
+        server.runCommand("tp @a " + home[0] + " " + home[1] + " " + home[2] + " 0 0");
+        server.runCommand("gamemode survival @a");
+        c.waitTicks(20);
+        check(gliding && folded < 0.4, "wings do not follow the elytra");
+
+        // Hitboxes: a pig in sight, and an invisible one that has to stay hidden.
+        c.runOnClient(mc -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            Modules.WINGS.enabled = false;
+            Modules.HITBOXES.enabled = true;
+            mc.player.setYRot(0);
+            mc.player.setXRot(15);
+        });
+        c.waitTicks(5);
+        c.takeScreenshot("hitboxes");
+        boolean boxes = c.computeOnClient(mc -> nl.glintclient.Hitboxes.drawn > 0);
+        server.runCommand("effect give @e[type=pig] minecraft:invisibility 100 0 true");
+        c.waitTicks(10);
+        boolean secret = c.computeOnClient(mc -> {
+            for (var e : mc.level.entitiesForRendering()) {
+                if (e.isInvisible() && nl.glintclient.Hitboxes.shows(e, mc.player)) return false;
+            }
+            return true;
+        });
+        System.out.println("[test] hitboxes " + boxes + ", invisible stays hidden " + secret);
+        check(boxes && secret, "hitboxes");
+        c.runOnClient(mc -> Modules.HITBOXES.enabled = false);
+        server.runCommand("kill @e[type=pig]");
+        server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[enchantment_glint_override=true]");
+
+        // Glints up close.
+        for (String style : new String[] {"Dragon Fire", "Hex Shield", "Liquid Silk", "Hearts", "Cyber", "Rainbow Bubbles"}) {
+            c.runOnClient(mc -> Modules.glintStyle.set(style));
+            c.waitTicks(4);
+            c.takeScreenshot("glint-" + style.replace(" ", ""));
+        }
+        c.runOnClient(mc -> Modules.glintStyle.set("Galaxy"));
+
+        // The updater, on a copy that pretends to be old.
+        try {
+            java.nio.file.Path folder = java.nio.file.Files.createTempDirectory("mods");
+            java.nio.file.Path old = java.nio.file.Files.writeString(folder.resolve("glintclient-1.0.0.jar"), "old");
+            String answer = nl.glintclient.Updater.update(old, "1.0.0");
+            java.util.List<String> files;
+            try (var list = java.nio.file.Files.list(folder)) {
+                files = list.map(f -> f.getFileName().toString()).toList();
+            }
+            System.out.println("[test] updater: " + answer + " " + files);
+            check(files.size() == 1 && !files.contains("glintclient-1.0.0.jar"), "updater");
+        } catch (java.io.IOException e) {
+            // GitHub limits how often a shared build machine may ask.
+            System.out.println("[test] updater could not be tested: " + e);
+        } catch (Exception e) {
+            throw new AssertionError("updater", e);
+        }
     }
 }

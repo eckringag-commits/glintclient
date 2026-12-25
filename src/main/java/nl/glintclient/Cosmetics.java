@@ -21,12 +21,14 @@ public final class Cosmetics {
         ticks++;
         Trails.tick(level, player, ticks);
 
+        Wings.tick(player);
+
         // Halo and wings would block your view in first person.
         if (mc.options.getCameraType().isFirstPerson()) return;
         haloAngle += 0.05 * Modules.haloSpeed.get();
         flapPhase += 0.15 * Modules.wingSpeed.get();
         if (Modules.HALO.enabled && ticks % 2 == 0) halo(level, player);
-        if (Modules.WINGS.enabled && ticks % 4 == 0) wings(level, player);
+        if (Modules.WINGS.enabled && !Wings.solid() && ticks % 4 == 0) wings(level, player);
     }
 
     private static void halo(Level level, LocalPlayer p) {

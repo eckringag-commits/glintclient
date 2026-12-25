@@ -52,6 +52,18 @@ public final class Modules {
     public static final Module CLEAR_VIEW = new Module("Visuals", "ClearView", false,
             "No haze in the air, so you see as far as your render distance. Great in the Nether.");
 
+    public static final Toggle boxPlayers = new Toggle("Players", true);
+    public static final Toggle boxMobs = new Toggle("Mobs", true);
+    public static final Toggle boxOther = new Toggle("Items and others", false);
+    public static final Toggle boxTarget = new Toggle("Red when you aim at it", true);
+    public static final Toggle boxRainbow = new Toggle("Rainbow", false);
+    public static final Slider boxHue = new Slider("Color", 0, 360, 5, 180, "\u00b0");
+    public static final Slider boxWidth = new Slider("Line width", 1, 6, 0.5, 2.5, "");
+    public static final Slider boxRange = new Slider("Range", 8, 64, 4, 32, "m");
+    public static final Module HITBOXES = new Module("Visuals", "Hitboxes", false,
+            "Colored hitboxes, like F3 + B. Walls hide them and the size stays normal.",
+            boxPlayers, boxMobs, boxOther, boxTarget, boxRainbow, boxHue, boxWidth, boxRange);
+
     // Cosmetics
     public static final Choice trailStyle = new Choice("Style", "Rainbow Ribbon", Trails::names);
     public static final Slider trailLength = new Slider("Ribbon length", 0.5, 8, 0.5, 2, "s");
@@ -67,11 +79,24 @@ public final class Modules {
     public static final Module HALO = new Module("Cosmetics", "Halo", false,
             "A ring above your head. Visible in third person (F5).", haloStyle, haloSize, haloSpeed);
 
-    public static final Choice wingStyle = new Choice("Style", "Angel", "Demon", "Rainbow", "Ice", "Galaxy");
+    public static final Choice wingType = new Choice("Type", "3D", "Particles");
+    public static final Choice wingStyle = new Choice("Style", "Angel", "Demon", "Dragon", "Rainbow", "Ice", "Crystal", "Galaxy",
+            "Fire", "Soul", "Raven", "Gold", "Butterfly", "Custom");
+    public static final Toggle wingElytra = new Toggle("Replace my elytra", true);
+    public static final Toggle wingGlint = new Toggle("Glint of my chest item", true);
+    public static final Toggle wingGlow = new Toggle("Glow in the dark", false);
+    public static final Slider wingHueA = new Slider("Custom color 1", 0, 360, 5, 280, "\u00b0");
+    public static final Slider wingHueB = new Slider("Custom color 2", 0, 360, 5, 180, "\u00b0");
     public static final Slider wingSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
     public static final Slider wingSpeed = new Slider("Speed", 0, 5, 0.1, 1, "x");
     public static final Module WINGS = new Module("Cosmetics", "Wings", false,
-            "Particle wings. Visible in third person (F5).", wingStyle, wingSize, wingSpeed);
+            "Wings that open, flap and dive with your elytra. Visible in third person (F5).",
+            wingStyle, wingType, wingSize, wingSpeed, wingElytra, wingGlint, wingGlow, wingHueA, wingHueB);
+
+    public static final Choice capeStyle = new Choice("Cape", "Migrator", Capes::names);
+    public static final Module CAPE = new Module("Cosmetics", "Cape", false,
+            "Wear any cape. Only you see it. Your own capes: png files of 64x32 in the folder.",
+            capeStyle, new Action("Open folder", Capes::openFolder), new Action("Refresh list", Capes::scan));
 
     // Waypoints
     public static final Toggle wpLabels = new Toggle("Labels", true);
@@ -125,7 +150,8 @@ public final class Modules {
     public static final Choice themeSize = new Choice("Menu size", "Small", "Normal", "Big");
     public static final Module THEME = new Module("HUD", "Theme", true,
             "Color and size of the menu.", themeColor, themeSize,
-            new Action("Reset windows", ClickGui::resetPanels));
+            new Action("Reset windows", ClickGui::resetPanels),
+            new Action("Update Glint Client", Updater::click));
 
     // Media
     public static final Choice spotifyPlace = new Choice("Position", "Top Center", "Top Left", "Top Right");
@@ -202,7 +228,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, CLEAR_VIEW, TRAIL, HALO, WINGS,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, CLEAR_VIEW, HITBOXES, TRAIL, HALO, WINGS, CAPE,
             WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }
