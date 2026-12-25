@@ -29,7 +29,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Backbling**: a jetpack, crystals, crossed blades, a shield, a slime, a boombox, a spell book or a lantern on your back, all moving. Only on your own screen
 - **Skins**: 8 skins made for Glint Client, or your own from a folder. Only on your own screen
 - **3D Skins**: hair, hats and jackets of skins stick out in 3D
-- **SkyLyrics**: the words of the song you play in the sky, in time with the music. Sends the title and artist to [lrclib.net](https://lrclib.net) to find them
+- **SkyLyrics**: the words of the song you play, right in front of you or in the sky, in time with the music. Sends the title and artist to [lrclib.net](https://lrclib.net) to find them
 - **Notifications**: cards that slide in for modules, songs, warnings and messages
 - **Lampposts**: lampposts around you that give real light, only on your own screen
 - **Haze**: colored haze in the distance

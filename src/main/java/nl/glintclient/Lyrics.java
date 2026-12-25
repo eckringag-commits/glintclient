@@ -36,6 +36,7 @@ public final class Lyrics {
 
     private static final Pattern STAMP = Pattern.compile("\\[(\\d+):(\\d+(?:[.:]\\d+)?)]");
     private static final double DISTANCE = 48;
+    private static final double NEAR = 1.6;
     private static final Map<String, List<Line>> KNOWN = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, List<Line>> eldest) {
@@ -49,6 +50,8 @@ public final class Lyrics {
     /** Glides from line to line. */
     private static double place;
     private static double yaw = Double.NaN;
+    /** How far up you look, for the text in front of you. */
+    private static double pitch;
     private static double shown;
     private static long lastFrame;
     private static int drawnWords;
@@ -178,7 +181,11 @@ public final class Lyrics {
 
     // ---- In the sky ----
 
-    static void render(PoseStack stack, float viewYaw) {
+    private static boolean near() {
+        return Modules.lyricsPlace.is("In front of you");
+    }
+
+    static void render(PoseStack stack, float viewYaw, float viewPitch) {
         long time = System.nanoTime();
         double seconds = Math.min((time - lastFrame) / 1e9, 0.1);
         lastFrame = time;
@@ -196,14 +203,22 @@ public final class Lyrics {
         place += (index - place) * Math.min(1, seconds * 7);
 
         // The text stays where it is until you look away, and then it glides along.
-        if (Double.isNaN(yaw)) yaw = viewYaw;
+        if (Double.isNaN(yaw)) {
+            yaw = viewYaw;
+            pitch = viewPitch;
+        }
         double turn = net.minecraft.util.Mth.wrapDegrees(viewYaw - yaw);
         double slack = Modules.lyricsFollow.on ? 32 : 1000;
-        if (Math.abs(turn) > slack) yaw += (turn - Math.signum(turn) * slack) * Math.min(1, seconds * 5);
+        if (near()) {
+            // Always with you, and just a little behind when you turn fast.
+            double follow = 1 - Math.exp(-seconds * 16);
+            yaw += turn * follow;
+            pitch += (viewPitch - pitch) * follow;
+        } else if (Math.abs(turn) > slack) yaw += (turn - Math.signum(turn) * slack) * Math.min(1, seconds * 5);
 
         if (buffer == null) buffer = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
         Font font = Minecraft.getInstance().font;
-        for (int i = Math.max(0, index - 1); i <= Math.min(now.size() - 1, index + (Modules.lyricsNext.on ? 2 : 0)); i++) {
+        for (int i = Math.max(0, index - 1); i <= Math.min(now.size() - 1, index + (Modules.lyricsNext.on ? near() ? 1 : 2 : 0)); i++) {
             double away = i - place;
             double strength = i == index ? 1 : i < index ? 0.45 - 0.45 * Math.min(1, -away) : 0.42 - 0.16 * (i - index);
             // The line that has just begun grows out of the one below.
@@ -219,7 +234,10 @@ public final class Lyrics {
     }
 
     private static void line(PoseStack stack, Font font, String text, double away, double big, double strength, double part) {
-        double pitch = Math.toRadians(Modules.lyricsHeight.get() - away * 7.4 * Modules.lyricsSize.get());
+        boolean near = near();
+        double up = near ? Modules.lyricsNear.get() - Lyrics.pitch : Modules.lyricsHeight.get();
+        double pitch = Math.toRadians(up - away * (near ? 7 : 7.4) * Modules.lyricsSize.get());
+        double distance = near ? NEAR : DISTANCE;
         double a = Math.toRadians(yaw);
         double fx = -Math.sin(a) * Math.cos(pitch);
         double fy = Math.sin(pitch);
@@ -231,12 +249,13 @@ public final class Lyrics {
         double uy = rz * fx - rx * fz;
         double uz = rx * fy;
         int width = font.width(text);
-        double s = 0.52 * Modules.lyricsSize.get() * big * Math.min(1, 190.0 / width);
+        // As big as before when it is close: the size goes with the distance. Long lines get smaller, so they fit.
+        double s = (near ? 0.60 * NEAR / DISTANCE * Math.min(1, 125.0 / width) : 0.52 * Math.min(1, 190.0 / width)) * Modules.lyricsSize.get() * big;
         Matrix4f place = new Matrix4f(stack.last().pose()).mul(new Matrix4f(
                 new Vector4f((float) (rx * s), 0, (float) (rz * s), 0),
                 new Vector4f((float) (-ux * s), (float) (-uy * s), (float) (-uz * s), 0),
                 new Vector4f((float) (-fx * s), (float) (-fy * s), (float) (-fz * s), 0),
-                new Vector4f((float) (fx * DISTANCE), (float) (fy * DISTANCE), (float) (fz * DISTANCE), 1)));
+                new Vector4f((float) (fx * distance), (float) (fy * distance), (float) (fz * distance), 1)));
         double time = Colors.time();
         String[] words = text.split("(?<= )");
         int letters = 0;

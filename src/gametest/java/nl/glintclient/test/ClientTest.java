@@ -847,6 +847,24 @@ public final class ClientTest implements FabricClientGameTest {
             check(words.size() == 6 && words.get(5).at() == 40 && words.get(1).at() == 10.5, "reading lyrics " + words);
             nl.glintclient.Lyrics.use(words);
         });
+        // Right in front of you, also when you look down, up or around.
+        double[][] looks = {{0, 5}, {140, 5}, {140, 70}, {-60, -55}};
+        for (int i = 0; i < looks.length; i++) {
+            double[] look = looks[i];
+            c.runOnClient(mc -> {
+                Modules.lyricsPlace.set("In front of you");
+                mc.player.setYRot((float) look[0]);
+                mc.player.setXRot((float) look[1]);
+                nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, look[0] < 0 ? 24 : 12, 60, System.nanoTime());
+            });
+            c.waitTicks(25);
+            c.takeScreenshot("lyrics-near" + i);
+        }
+        c.runOnClient(mc -> {
+            Modules.lyricsPlace.set("In the sky");
+            mc.player.setYRot(0);
+            mc.player.setXRot(-20);
+        });
         for (String style : Modules.lyricsMove.options()) {
             c.runOnClient(mc -> {
                 Modules.lyricsMove.set(style);

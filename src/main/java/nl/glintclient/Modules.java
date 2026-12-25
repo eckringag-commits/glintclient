@@ -278,16 +278,18 @@ public final class Modules {
             "Shows the song you play in the Spotify app or in your browser. Windows and Mac.",
             spotifyStyle, spotifySource, spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
 
+    public static final Choice lyricsPlace = new Choice("Place", "In front of you", "In the sky");
+    public static final Slider lyricsNear = new Slider("Height in front", -25, 28, 1, 13, "\u00b0");
     public static final Choice lyricsColor = new Choice("Color", "Album cover", "White", "Gold", "Rainbow", "Menu color");
     public static final Choice lyricsMove = new Choice("Style", "Karaoke", "Wave", "Calm");
     public static final Slider lyricsSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
-    public static final Slider lyricsHeight = new Slider("Height", 5, 65, 1, 24, "\u00b0");
+    public static final Slider lyricsHeight = new Slider("Height in the sky", 5, 65, 1, 24, "\u00b0");
     public static final Slider lyricsDelay = new Slider("Later or earlier", -5, 5, 0.1, 0, "s");
     public static final Toggle lyricsNext = new Toggle("Show the next lines", true);
     public static final Toggle lyricsFollow = new Toggle("Turn along with you", true);
     public static final Module LYRICS = new Module("Media", "SkyLyrics", false,
-            "The words of your song in the sky. Sends the title and artist to lrclib.net to find them.",
-            lyricsMove, lyricsColor, lyricsSize, lyricsHeight, lyricsDelay, lyricsNext, lyricsFollow);
+            "The words of your song in front of you or in the sky. Sends the title and artist to lrclib.net to find them.",
+            lyricsPlace, lyricsMove, lyricsColor, lyricsSize, lyricsNear, lyricsHeight, lyricsDelay, lyricsNext, lyricsFollow);
 
     public static final Choice shortsSite = new Choice("Site", "YouTube Shorts", "TikTok");
     public static final Choice shortsPlace = new Choice("Position", "Middle Right", "Middle Left", "Top Right", "Top Left",
