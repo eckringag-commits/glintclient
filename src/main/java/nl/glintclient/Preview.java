@@ -161,6 +161,7 @@ public final class Preview {
         s.boundingBoxWidth /= s.scale;
         s.boundingBoxHeight = 1.8f;
         s.scale = 1;
+        if (m == Modules.SKIN_3D && !m.enabled) Skin3D.prepare(s, true);
         boolean circle = m == Modules.JUMP || m == Modules.AURA && (hoverChoice == Modules.auraCircle
                 || option(Modules.auraStyle).equals("Magic Circle"));
         double time = Colors.time();

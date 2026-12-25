@@ -21,7 +21,7 @@ public final class Knives {
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath("glintclient", "white");
     private static final Identifier PICTURE = Identifier.fromNamespaceAndPath("glintclient", "knife_picture");
     private static final int PIXELS = 252;
-    private static final double DRAW = 0.8;
+    private static final double DRAW = 1.1;
     private static final double INSPECT = 3.2;
     private static boolean loaded;
     private static DynamicTexture picture;
@@ -69,10 +69,14 @@ public final class Knives {
         double take = Modules.knifeTricks.on ? Math.clamp((now() - drawn) / DRAW, 0, 1) : 1;
         double show = Modules.knifeTricks.on ? Math.clamp((now() - inspected) / INSPECT, 0, 1) : 1;
         double rest = Math.pow(1 - take, 3);
+        // High enough to see the whole knife turn around.
+        boolean ring = style.equals("Karambit") || style.equals("Kunai");
+        double lift = (ring ? 0.30 : 0.14) * smooth(0, 0.12, take) * (1 - smooth(0.45, 1, take))
+                + (show < 1 ? (ring ? 0.24 : 0.06) * smooth(0.45, 0.56, show) * (1 - smooth(0.78, 0.9, show)) : 0);
         double in = smooth(0, 0.16, show) * (1 - smooth(0.82, 1, show));
         pose.pushPose();
         if (left) pose.scale(-1, 1, 1);
-        pose.translate(-0.05 - 0.20 * in, 0.20 + 0.10 * in - 0.25 * rest, 0.02 + 0.02 * in);
+        pose.translate(-0.05 - 0.20 * in, 0.20 + 0.10 * in + lift - 0.12 * rest, 0.02 + 0.02 * in - 0.25 * lift);
         pose.mulPose(Axis.YP.rotationDegrees((float) (-24 + 24 * in)));
         pose.mulPose(Axis.XP.rotationDegrees((float) (-20 + 14 * in)));
         pose.mulPose(Axis.ZP.rotationDegrees((float) (108 - 34 * in)));
@@ -108,8 +112,9 @@ public final class Knives {
         pose.mulPose(Axis.YP.rotationDegrees(-90));
         pose.mulPose(Axis.ZP.rotationDegrees(100));
         pose.mulPose(Axis.XP.rotationDegrees(180));
-        float size = Modules.knifeSize.f() * 1.05f;
+        float size = Modules.knifeSize.f() * 1.3f;
         pose.scale(size, size, size);
+        pose.translate(0.07, 0, 0);
         submit(Modules.knifeStyle.get(), stack, pose, out, light, 0, 0);
         pose.popPose();
     }

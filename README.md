@@ -25,6 +25,10 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Halo** and **Aura**: a 3D halo and a glow around you, in many shapes and colors
 - **JumpCircle**: 20 drawings of light that stay on the ground where you jump and slowly fade
 - **Pictures in the menu**: right-click Wings, Cape, Halo, Aura, Sky, Haze, Lampposts or Waypoints to see how each style looks before you choose it
+- **Knives**: your sword looks like one of 6 knives in 12 skins, with tricks when you take it out and a key (I) to show it off. Damage and reach stay the same
+- **3D Skins**: hair, hats and jackets of skins stick out in 3D
+- **SkyLyrics**: the words of the song you play in the sky, in time with the music. Sends the title and artist to [lrclib.net](https://lrclib.net) to find them
+- **Notifications**: cards that slide in for modules, songs, warnings and messages
 - **Lampposts**: lampposts around you that give real light, only on your own screen
 - **Haze**: colored haze in the distance
 - **Sky**: also plain sky colors and your own color mix

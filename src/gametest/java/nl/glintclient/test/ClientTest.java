@@ -707,8 +707,10 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(20);
         }
         server.runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword[enchantment_glint_override=true]");
-        c.waitTicks(6);
-        c.takeScreenshot("knife-draw");
+        for (int i = 0; i < 6; i++) {
+            c.waitTicks(4);
+            c.takeScreenshot("knife-draw" + i);
+        }
         c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         c.waitTicks(3);
         c.takeScreenshot("knife-swing");
@@ -745,6 +747,12 @@ public final class ClientTest implements FabricClientGameTest {
         c.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         c.waitTicks(3);
         c.takeScreenshot("skin-back");
+        c.runOnClient(mc -> {
+            mc.player.yBodyRot = mc.player.yBodyRotO = -50;
+            mc.player.setPose(net.minecraft.world.entity.Pose.STANDING);
+        });
+        c.waitTick();
+        c.takeScreenshot("skin-side");
         server.runCommand("item replace entity @a armor.head with minecraft:diamond_helmet");
         c.waitTicks(4);
         c.takeScreenshot("skin-helmet");

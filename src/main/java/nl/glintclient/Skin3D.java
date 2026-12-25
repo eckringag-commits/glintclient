@@ -55,9 +55,14 @@ public final class Skin3D extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     /** Hides the flat layer where the blocks come. */
     public static void prepare(AvatarRenderState state) {
+        prepare(state, false);
+    }
+
+    /** @param picture for the menu, also when the module is off */
+    static void prepare(AvatarRenderState state, boolean picture) {
         Holder holder = (Holder) state;
         holder.glintclient$parts(0);
-        if (!Modules.SKIN_3D.enabled || state.isInvisible || state.isSpectator || state.skin == null) return;
+        if (!Modules.SKIN_3D.enabled && !picture || state.isInvisible || state.isSpectator || state.skin == null) return;
         if (state.distanceToCameraSq > 32 * 32 || Modules.skinWho.is("Only me") && !Wings.own(state)) return;
         Mesh mesh = mesh(state);
         if (mesh == NONE) return;

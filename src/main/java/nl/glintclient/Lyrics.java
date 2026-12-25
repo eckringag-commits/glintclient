@@ -98,7 +98,7 @@ public final class Lyrics {
         String by = artist.replaceAll("(?i)( - topic|vevo)$", "").trim();
         // On video sites the title is often "Artist - Song".
         int dash = name.indexOf(" - ");
-        if (dash > 0 && (by.isEmpty() || name.toLowerCase().startsWith(by.toLowerCase()) || Spotify.BRIDGE.from.equals("browser"))) {
+        if (dash > 0 && (by.isEmpty() || name.toLowerCase().startsWith(by.toLowerCase()) || !Spotify.BRIDGE.from.isEmpty() && !Spotify.BRIDGE.from.equals("app"))) {
             by = name.substring(0, dash).trim();
             name = name.substring(dash + 3).trim();
         }
@@ -219,7 +219,7 @@ public final class Lyrics {
     }
 
     private static void line(PoseStack stack, Font font, String text, double away, double big, double strength, double part) {
-        double pitch = Math.toRadians(Modules.lyricsHeight.get() - away * 6.4 * Modules.lyricsSize.get());
+        double pitch = Math.toRadians(Modules.lyricsHeight.get() - away * 7.4 * Modules.lyricsSize.get());
         double a = Math.toRadians(yaw);
         double fx = -Math.sin(a) * Math.cos(pitch);
         double fy = Math.sin(pitch);
@@ -231,7 +231,7 @@ public final class Lyrics {
         double uy = rz * fx - rx * fz;
         double uz = rx * fy;
         int width = font.width(text);
-        double s = 0.42 * Modules.lyricsSize.get() * big * Math.min(1, 190.0 / width);
+        double s = 0.52 * Modules.lyricsSize.get() * big * Math.min(1, 190.0 / width);
         Matrix4f place = new Matrix4f(stack.last().pose()).mul(new Matrix4f(
                 new Vector4f((float) (rx * s), 0, (float) (rz * s), 0),
                 new Vector4f((float) (-ux * s), (float) (-uy * s), (float) (-uz * s), 0),
@@ -252,7 +252,7 @@ public final class Lyrics {
             int rgb = Colors.lerp(0xFFFFFF, color(from, time), light);
             double alpha = strength * (style.equals("Calm") ? 1 : 0.55 + 0.45 * sung);
             int ink = Colors.alpha(rgb, alpha);
-            int edge = Colors.alpha(Colors.lerp(0x08060E, rgb, 0.22), alpha * 0.75);
+            int edge = Colors.alpha(Colors.lerp(0x08060E, rgb, 0.12), alpha * 0.9);
             font.drawInBatch8xOutline(Component.literal(word).getVisualOrderText(), x, (float) (-4 + rise), ink, edge, place, buffer, Wings.FULL);
             drawnWords++;
         }
