@@ -667,6 +667,21 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitTicks(3);
         check(c.computeOnClient(mc -> mc.player.getSkin().cape() != null), "own cape");
         c.takeScreenshot("cape");
+        // Wings hide the cape, and it comes back without them.
+        c.runOnClient(mc -> {
+            Modules.WINGS.enabled = true;
+            check(mc.player.getSkin().cape() == null && mc.player.getSkin().elytra() != null, "cape under the wings");
+            Modules.wingCape.on = false;
+            check(mc.player.getSkin().cape() != null, "cape with the option off");
+            Modules.wingCape.on = true;
+        });
+        c.waitTicks(5);
+        c.takeScreenshot("cape-wings");
+        c.runOnClient(mc -> {
+            Modules.WINGS.enabled = false;
+            check(mc.player.getSkin().cape() != null, "cape back");
+        });
+        System.out.println("[test] wings hide the cape");
         c.runOnClient(mc -> Modules.CAPE.enabled = false);
 
         c.runOnClient(mc -> Modules.WINGS.enabled = true);

@@ -79,9 +79,13 @@ public final class Capes {
 
     /** Your skin with the chosen cape; the elytra gets the same picture. */
     public static PlayerSkin dress(PlayerSkin skin) {
-        if (!Modules.CAPE.enabled) return skin;
-        ClientAsset.Texture cape = get(Modules.capeStyle.get());
-        return cape == null ? skin : new PlayerSkin(skin.body(), cape, cape, skin.model(), skin.secure());
+        ClientAsset.Texture chosen = Modules.CAPE.enabled ? get(Modules.capeStyle.get()) : null;
+        ClientAsset.Texture cape = chosen != null ? chosen : skin.cape();
+        // An elytra without its own picture shows the cape, also when the cape itself is hidden.
+        ClientAsset.Texture elytra = chosen != null ? chosen : skin.elytra() != null ? skin.elytra() : cape;
+        if (Modules.WINGS.enabled && Modules.wingCape.on) cape = null;
+        else if (chosen == null) return skin;
+        return new PlayerSkin(skin.body(), cape, elytra, skin.model(), skin.secure());
     }
 
     public static ClientAsset.Texture get(String name) {

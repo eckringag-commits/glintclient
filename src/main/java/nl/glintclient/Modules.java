@@ -83,6 +83,7 @@ public final class Modules {
     public static final Choice wingStyle = new Choice("Style", "Angel", "Demon", "Dragon", "Rainbow", "Ice", "Crystal", "Galaxy",
             "Fire", "Soul", "Raven", "Gold", "Butterfly", "Custom");
     public static final Toggle wingElytra = new Toggle("Replace my elytra", true);
+    public static final Toggle wingCape = new Toggle("Hide my cape", true);
     public static final Toggle wingGlint = new Toggle("Glint of my chest item", true);
     public static final Toggle wingGlow = new Toggle("Glow in the dark", false);
     public static final Slider wingHueA = new Slider("Custom color 1", 0, 360, 5, 280, "\u00b0");
@@ -91,7 +92,7 @@ public final class Modules {
     public static final Slider wingSpeed = new Slider("Speed", 0, 5, 0.1, 1, "x");
     public static final Module WINGS = new Module("Cosmetics", "Wings", false,
             "Wings that open, flap and dive with your elytra. Visible in third person (F5).",
-            wingStyle, wingType, wingSize, wingSpeed, wingElytra, wingGlint, wingGlow, wingHueA, wingHueB);
+            wingStyle, wingType, wingSize, wingSpeed, wingElytra, wingCape, wingGlint, wingGlow, wingHueA, wingHueB);
 
     public static final Choice capeStyle = new Choice("Cape", "Migrator", Capes::names);
     public static final Module CAPE = new Module("Cosmetics", "Cape", false,
