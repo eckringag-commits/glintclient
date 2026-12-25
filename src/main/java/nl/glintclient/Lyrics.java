@@ -300,15 +300,16 @@ public final class Lyrics {
             double alpha = strength * (0.6 + 0.4 * sung);
             var letter = Component.literal(piece).getVisualOrderText();
             float y = (float) (-4 + rise);
-            // Once through everything, and once with depth so clouds stay behind it. Together they are as strong as one.
+            // Once through everything, and once with depth so clouds stay behind it. Behind a block only the first one shows, so that one is strong.
             double each = through ? 1 - Math.sqrt(1 - Math.min(alpha, 0.999)) : alpha;
             int dark = Colors.lerp(0x08060E, rgb, 0.12);
             if (through && !piece.isBlank()) {
-                int soft = Colors.alpha(dark, each * 0.45);
+                double behind = alpha * 0.92;
+                int soft = Colors.alpha(dark, behind * 0.45);
                 for (int k = 0; k < 9; k++) {
                     if (k != 4) font.drawInBatch(letter, x + k % 3 - 1, y + k / 3 - 1, soft, false, place, buffer, Font.DisplayMode.SEE_THROUGH, 0, Wings.FULL);
                 }
-                font.drawInBatch(letter, x, y, Colors.alpha(rgb, each), false, place, buffer, Font.DisplayMode.SEE_THROUGH, 0, Wings.FULL);
+                font.drawInBatch(letter, x, y, Colors.alpha(rgb, behind), false, place, buffer, Font.DisplayMode.SEE_THROUGH, 0, Wings.FULL);
             }
             if (!piece.isBlank()) {
                 font.drawInBatch8xOutline(letter, x, y, Colors.alpha(rgb, each), Colors.alpha(dark, each * 0.9), place, buffer, Wings.FULL);
