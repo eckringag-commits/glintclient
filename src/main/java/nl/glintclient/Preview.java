@@ -47,7 +47,10 @@ public final class Preview {
         if (m == Modules.WINGS) return Modules.wingStyle;
         if (m == Modules.CAPE) return Modules.capeStyle;
         if (m == Modules.HALO) return hoverChoice == Modules.haloShape ? Modules.haloShape : Modules.haloStyle;
-        if (m == Modules.AURA) return hoverChoice == Modules.auraColor ? Modules.auraColor : Modules.auraStyle;
+        if (m == Modules.AURA) return hoverChoice == Modules.auraColor ? Modules.auraColor
+                : hoverChoice == Modules.auraCircle || Modules.auraStyle.is("Magic Circle") && hoverChoice != Modules.auraStyle
+                ? Modules.auraCircle : Modules.auraStyle;
+        if (m == Modules.JUMP) return hoverChoice == Modules.jumpColor ? Modules.jumpColor : Modules.jumpStyle;
         if (m == Modules.SKY) return Modules.skyStyle;
         if (m == Modules.HAZE) return Modules.hazeColor;
         if (m == Modules.LAMPS) return Modules.lampStyle;
@@ -61,7 +64,20 @@ public final class Preview {
 
     /** What a cosmetic has to look like right now: in the picture or on yourself in the world. */
     static String pick(Setting.Choice c) {
-        return drawing ? option(c) : c.get();
+        if (!drawing) return c.get();
+        // Looking at circles only makes sense when there is a circle.
+        if (c == Modules.auraStyle && (module == Modules.JUMP || hoverChoice == Modules.auraCircle)) return "Magic Circle";
+        if (module == Modules.JUMP) {
+            if (c == Modules.auraColor) return option(Modules.jumpColor);
+            if (c == Modules.auraCircle) c = Modules.jumpStyle;
+        }
+        String chosen = option(c);
+        // Every second another one.
+        return chosen.equals("Random") ? Circles.NAMES.get((int) Colors.time() % Circles.NAMES.size()) : chosen;
+    }
+
+    static boolean busy() {
+        return drawing;
     }
 
     static boolean is(EntityRenderState s) {
@@ -69,7 +85,7 @@ public final class Preview {
     }
 
     static boolean shows(EntityRenderState s, Module m) {
-        return is(s) && module == m;
+        return is(s) && (module == m || module == Modules.JUMP && m == Modules.AURA);
     }
 
     static void drawing(EntityRenderState s) {
@@ -139,6 +155,8 @@ public final class Preview {
         s.boundingBoxWidth /= s.scale;
         s.boundingBoxHeight = 1.8f;
         s.scale = 1;
+        boolean circle = m == Modules.JUMP || m == Modules.AURA && (hoverChoice == Modules.auraCircle
+                || option(Modules.auraStyle).equals("Magic Circle"));
         double time = Colors.time();
         boolean back = m == Modules.WINGS || m == Modules.CAPE;
         // From behind for things on your back, all the way round for the rest.
@@ -157,7 +175,11 @@ public final class Preview {
         float zoom = 40;
         float up = 0.0625f;
         if (m == Modules.WINGS) zoom = (float) Math.min(44, 47 / Math.max(1, Modules.wingSize.get() * Modules.wingWidth.get()));
-        else if (m == Modules.AURA) zoom = (float) Math.min(44, 42 / Math.max(1, Modules.auraSize.get()));
+        else if (circle) {
+            // Seen from above, so the drawing is easy to see.
+            zoom = (float) Math.min(48, 48 / Math.max(1, Modules.auraSize.get()));
+            up = -0.35f;
+        } else if (m == Modules.AURA) zoom = (float) Math.min(44, 42 / Math.max(1, Modules.auraSize.get()));
         else if (m == Modules.HALO) {
             // Closer, on the head.
             zoom = (float) (78 / Math.max(1, Modules.haloSize.get()));
@@ -168,7 +190,7 @@ public final class Preview {
         }
         // The game draws players in real menu pixels, not in those of our own smaller menu.
         g.submitEntityRenderState(s, (float) (zoom * scale), new Vector3f(0, s.boundingBoxHeight / 2 + up, 0),
-                new Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(m == Modules.AURA ? -14 : -4)), new Quaternionf(),
+                new Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(circle ? -42 : m == Modules.AURA ? -14 : -4)), new Quaternionf(),
                 (int) Math.round(x * scale), (int) Math.round(y * scale),
                 (int) Math.round((x + WIDTH) * scale), (int) Math.round((y + PICTURE) * scale));
         return ready;

@@ -22,6 +22,7 @@ public final class Cosmetics {
         Trails.tick(level, player, ticks);
 
         Wings.tick(player);
+        JumpCircles.tick(player);
 
         // Halo and wings would block your view in first person.
         if (mc.options.getCameraType().isFirstPerson()) return;

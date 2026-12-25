@@ -110,15 +110,29 @@ public final class Modules {
             haloStyle, haloShape, haloType, haloSize, haloSpeed, haloHue);
 
     public static final Choice auraStyle = new Choice("Style", "Flames", "Rings", "Spiral", "Orbs", "Magic Circle", "Shield");
-    public static final Choice auraColor = new Choice("Color", "Purple", "Gold", "Fire", "Ice", "Soul", "Toxic", "Blood",
-            "Rainbow", "Custom");
+    private static final String[] GLOWS = {"Purple", "Gold", "Fire", "Ice", "Soul", "Toxic", "Blood", "Pink", "Ocean", "Sunset",
+            "Galaxy", "White", "Rainbow", "Custom"};
+    public static final Choice auraCircle = new Choice("Circle design", "Magic Circle", () -> Circles.NAMES);
+    public static final Choice auraColor = new Choice("Color", GLOWS);
     public static final Slider auraSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
     public static final Slider auraSpeed = new Slider("Speed", 0, 4, 0.1, 1, "x");
     public static final Slider auraStrength = new Slider("Brightness", 10, 100, 5, 85, "%");
     public static final Slider auraHue = new Slider("Custom color", 0, 360, 5, 180, "\u00b0");
     public static final Module AURA = new Module("Cosmetics", "Aura", false,
             "A glow around you, only for looks. Visible in third person (F5).",
-            auraStyle, auraColor, auraSize, auraSpeed, auraStrength, auraHue);
+            auraStyle, auraCircle, auraColor, auraSize, auraSpeed, auraStrength, auraHue);
+
+    public static final Choice jumpStyle = new Choice("Design", "Magic Circle", JumpCircles::designs);
+    public static final Choice jumpColor = new Choice("Color", GLOWS);
+    public static final Slider jumpSize = new Slider("Size", 0.4, 3, 0.1, 1.3, "x");
+    public static final Slider jumpTime = new Slider("Fades in", 0.5, 6, 0.1, 2, "s");
+    public static final Slider jumpSpeed = new Slider("Spin speed", 0, 4, 0.1, 1, "x");
+    public static final Toggle jumpGrow = new Toggle("Grow while fading", true);
+    public static final Toggle jumpLand = new Toggle("Also when you land", false);
+    public static final Slider jumpHue = new Slider("Custom color", 0, 360, 5, 280, "\u00b0");
+    public static final Module JUMP = new Module("Cosmetics", "JumpCircle", false,
+            "Leaves a drawing of light on the ground when you jump, which slowly fades away.",
+            jumpStyle, jumpColor, jumpSize, jumpTime, jumpSpeed, jumpGrow, jumpLand, jumpHue);
 
     public static final Choice wingType = new Choice("Type", "3D", "Particles");
     public static final Choice wingStyle = new Choice("Style", "Angel", "Demon", "Dragon", "Rainbow", "Ice", "Crystal", "Galaxy",
@@ -276,7 +290,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, TRAIL, HALO, AURA, WINGS, CAPE,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, TRAIL, HALO, AURA, JUMP, WINGS, CAPE,
             WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

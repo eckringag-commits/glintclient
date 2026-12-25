@@ -291,7 +291,8 @@ public final class ClientTest implements FabricClientGameTest {
                     {Modules.AURA, Modules.auraStyle, "Magic Circle"}, {Modules.AURA, Modules.auraColor, "Fire"},
                     {Modules.SKY, Modules.skyStyle, "Vaporwave"}, {Modules.SKY, Modules.skyStyle, "Aurora"},
                     {Modules.HAZE, Modules.hazeColor, "Pink"}, {Modules.LAMPS, Modules.lampStyle, "Modern"},
-                    {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"}};
+                    {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"},
+                    {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
             for (int i = 0; i < pictures.length; i++) {
                 Module m = (Module) pictures[i][0];
                 nl.glintclient.Setting.Choice choice = (nl.glintclient.Setting.Choice) pictures[i][1];
@@ -730,6 +731,45 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(4);
             c.takeScreenshot("aura-" + n);
         }
+        // Jumping with the circle aura leaves the circle on the ground, and it fades away.
+        c.runOnClient(mc -> {
+            Modules.auraStyle.set("Magic Circle");
+            Modules.HALO.enabled = false;
+        });
+        c.waitTicks(20);
+        c.getInput().holdKeyFor(o -> o.keyJump, 1);
+        c.waitTicks(4);
+        int left = c.computeOnClient(mc -> nl.glintclient.JumpCircles.count());
+        c.takeScreenshot("jump-aura");
+        c.waitTicks(100);
+        int gone = c.computeOnClient(mc -> nl.glintclient.JumpCircles.count());
+        System.out.println("[test] jump circles " + left + ", later " + gone);
+        check(left == 1 && gone == 0, "jump circles");
+        c.runOnClient(mc -> {
+            Modules.AURA.enabled = false;
+            Modules.JUMP.enabled = true;
+            Modules.jumpTime.set(6);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.player.setXRot(80);
+        });
+        for (int i = 0; i < nl.glintclient.Modules.jumpStyle.options().size() - 1; i++) {
+            int n = i;
+            c.runOnClient(mc -> {
+                Modules.jumpStyle.set(Modules.jumpStyle.options().get(n));
+                Modules.jumpColor.set(Modules.jumpColor.options().get(n % 13));
+            });
+            c.getInput().holdKeyFor(o -> o.keyJump, 1);
+            c.waitTicks(6);
+            c.takeScreenshot("jump-" + n);
+            c.runOnClient(mc -> Modules.jumpTime.set(0.5));
+            c.waitTicks(14);
+            c.runOnClient(mc -> Modules.jumpTime.set(6));
+        }
+        c.runOnClient(mc -> {
+            Modules.JUMP.enabled = false;
+            Modules.jumpTime.set(2);
+            mc.player.setXRot(0);
+        });
         c.runOnClient(mc -> {
             Modules.HALO.enabled = false;
             Modules.AURA.enabled = false;

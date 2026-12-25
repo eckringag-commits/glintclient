@@ -134,9 +134,13 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     // ---- Aura ----
 
-    private static int auraColor(double t, double alpha) {
+    static int auraColor(double t, double alpha) {
+        return Colors.alpha(palette(Preview.pick(Modules.auraColor), Modules.auraHue.get(), t), alpha * Modules.auraStrength.get() / 100);
+    }
+
+    static int palette(String name, double hue, double t) {
         double time = Colors.time();
-        int rgb = switch (Preview.pick(Modules.auraColor)) {
+        return switch (name) {
             case "Gold" -> Colors.lerp(0xFFA010, 0xFFF6B0, t);
             case "Fire" -> Colors.lerp(0xFFE060, 0xE01800, t);
             case "Ice" -> Colors.lerp(0x3090FF, 0xE8FFFF, t);
@@ -144,10 +148,14 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
             case "Toxic" -> Colors.lerp(0x108010, 0xC0FF30, t);
             case "Blood" -> Colors.lerp(0x500008, 0xFF2030, t);
             case "Rainbow" -> Colors.hsb(t + time / 4, 0.8, 1);
-            case "Custom" -> Colors.hsb(Modules.auraHue.get() / 360, 0.9 - 0.5 * t, 1);
+            case "Pink" -> Colors.lerp(0xFF30A0, 0xFFD0F0, t);
+            case "Ocean" -> Colors.lerp(0x0040C0, 0x40FFD0, t);
+            case "Sunset" -> Colors.palette(new int[] {0xFF3060, 0xFF9030, 0xFFE070, 0xFF9030}, t * 0.5);
+            case "Galaxy" -> Colors.palette(new int[] {0x4020FF, 0xC030FF, 0xFF50B0, 0x30A0FF}, t * 0.8 + time / 8);
+            case "White" -> Colors.lerp(0xC8D4F0, 0xFFFFFF, t);
+            case "Custom" -> Colors.hsb(hue / 360, 0.9 - 0.5 * t, 1);
             default -> Colors.lerp(0x6010E0, 0xF090FF, t);
         };
-        return Colors.alpha(rgb, alpha * Modules.auraStrength.get() / 100);
     }
 
     private static void aura(Wings.Pen pen) {
@@ -182,26 +190,15 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
                 }
             }
             case "Magic Circle" -> {
-                double y = FEET - 0.03;
+                // In a jump it stays behind on the ground; see JumpCircles.
+                double seen = Preview.busy() ? 1 : JumpCircles.feet();
+                if (seen <= 0) return;
                 double r = 1.15 * size;
-                flat(pen, y, r, 0.09, 1, 0.35);
-                flat(pen, y, r * 0.86, 0.04, 1, 0.6);
-                flat(pen, y, r * 0.42, 0.05, 1, 0.8);
-                for (int s = 0; s < 2; s++) {
-                    for (int i = 0; i < 3; i++) {
-                        double a = TAU * (i / 3.0 + s / 6.0) + time * 0.4;
-                        double b = a + TAU / 3;
-                        line(pen, y - 0.005 * s, Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86,
-                                Math.cos(b) * r * 0.86, Math.sin(b) * r * 0.86, 0.05, auraColor(0.5 + 0.4 * s, 1));
-                    }
-                }
+                Circles.draw(pen, Preview.pick(Modules.auraCircle), FEET - 0.03, r * (0.7 + 0.3 * seen), time, (t, a) -> auraColor(t, a * seen));
                 for (int i = 0; i < 12; i++) {
                     double a = TAU * i / 12 - time * 0.6;
-                    line(pen, y, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r,
-                            0.03, auraColor(i / 12.0, 0.9));
                     double p = frac(i * 0.37 + time * 0.35);
-                    gem(pen, Math.cos(a) * r * 0.8, FEET - 1.3 * p, Math.sin(a) * r * 0.8, 0.025, 0.05,
-                            auraColor(p, 1 - p));
+                    gem(pen, Math.cos(a) * r * 0.8, FEET - 1.3 * p, Math.sin(a) * r * 0.8, 0.025, 0.05, auraColor(p, (1 - p) * seen));
                 }
             }
             case "Shield" -> {
@@ -283,27 +280,6 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
             int c = auraColor(Preview.pick(Modules.auraColor).equals("Rainbow") ? (double) i / around : t, alpha);
             pen.face(p, q, lower(q, high * 2), lower(p, high * 2), c, c, 0, 1, 0, 1);
         }
-    }
-
-    /** A ring that lies on the ground. */
-    private static void flat(Wings.Pen pen, double y, double r, double wide, double alpha, double t) {
-        int around = 48;
-        for (int i = 0; i < around; i++) {
-            double a = TAU * i / around;
-            double b = TAU * (i + 1) / around;
-            int c = auraColor(Preview.pick(Modules.auraColor).equals("Rainbow") ? (double) i / around : t, alpha);
-            pen.face(new double[] {Math.cos(a) * r, y, Math.sin(a) * r}, new double[] {Math.cos(b) * r, y, Math.sin(b) * r},
-                    new double[] {Math.cos(b) * (r - wide), y, Math.sin(b) * (r - wide)},
-                    new double[] {Math.cos(a) * (r - wide), y, Math.sin(a) * (r - wide)}, c, c, 0, 1, 0, 1);
-        }
-    }
-
-    private static void line(Wings.Pen pen, double y, double x0, double z0, double x1, double z1, double wide, int color) {
-        double n = Math.hypot(x1 - x0, z1 - z0);
-        double dx = -(z1 - z0) / n * wide / 2;
-        double dz = (x1 - x0) / n * wide / 2;
-        pen.face(new double[] {x0 - dx, y, z0 - dz}, new double[] {x1 - dx, y, z1 - dz},
-                new double[] {x1 + dx, y, z1 + dz}, new double[] {x0 + dx, y, z0 + dz}, color, color, 0, 1, 0, 1);
     }
 
     private static double frac(double v) {
