@@ -182,6 +182,8 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static final class Mesh {
         final String style = Modules.wingStyle.get();
         final double size = Modules.wingSize.get();
+        final double width = Modules.wingWidth.get();
+        final double thickness = Modules.wingThickness.get();
         final double spread;
         final double raise;
         final double lean;
@@ -214,7 +216,7 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
         void draw(PoseStack.Pose pose, VertexConsumer out, int light) {
             for (side = -1; side <= 1; side += 2) {
                 pen = new Pen(pose, out, light, side < 0);
-                double angle = Mth.lerp(spread, 1.25, 0.22) + raise + beat + side * lean;
+                double angle = Mth.lerp(spread, 1.05, 0.18) + raise + beat + side * lean;
                 sin = Math.sin(angle);
                 cos = Math.cos(angle);
                 switch (style) {
@@ -228,9 +230,9 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
 
         /** From the flat wing to the back of the player; depth is towards behind. */
         private double[] at(double out, double up, double depth) {
-            out *= size;
+            out *= size * width;
             up *= size;
-            depth *= size;
+            depth *= size * thickness;
             return new double[] {side * (0.06 + out * cos - depth * sin), 0.2 - up, back + out * sin + depth * cos};
         }
 

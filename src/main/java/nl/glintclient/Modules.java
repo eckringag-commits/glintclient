@@ -89,10 +89,12 @@ public final class Modules {
     public static final Slider wingHueA = new Slider("Custom color 1", 0, 360, 5, 280, "\u00b0");
     public static final Slider wingHueB = new Slider("Custom color 2", 0, 360, 5, 180, "\u00b0");
     public static final Slider wingSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
+    public static final Slider wingWidth = new Slider("Width", 0.6, 2.5, 0.1, 1.5, "x");
+    public static final Slider wingThickness = new Slider("Thickness", 0.1, 1.5, 0.1, 0.3, "x");
     public static final Slider wingSpeed = new Slider("Speed", 0, 5, 0.1, 1, "x");
     public static final Module WINGS = new Module("Cosmetics", "Wings", false,
             "Wings that open, flap and dive with your elytra. Visible in third person (F5).",
-            wingStyle, wingType, wingSize, wingSpeed, wingElytra, wingCape, wingGlint, wingGlow, wingHueA, wingHueB);
+            wingStyle, wingType, wingSize, wingWidth, wingThickness, wingSpeed, wingElytra, wingCape, wingGlint, wingGlow, wingHueA, wingHueB);
 
     public static final Choice capeStyle = new Choice("Cape", "Migrator", Capes::names);
     public static final Module CAPE = new Module("Cosmetics", "Cape", false,
