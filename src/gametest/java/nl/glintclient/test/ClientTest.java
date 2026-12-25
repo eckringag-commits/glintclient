@@ -645,7 +645,8 @@ public final class ClientTest implements FabricClientGameTest {
     }
 
     /** Capes, 3D wings and hitboxes. */
-    private static void cosmetics(ClientGameTestContext c, net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext server) {
+    private static void cosmetics(ClientGameTestContext c, TestSingleplayerContext world) {
+        var server = world.getServer();
         c.runOnClient(mc -> {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             Modules.CAPE.enabled = true;
