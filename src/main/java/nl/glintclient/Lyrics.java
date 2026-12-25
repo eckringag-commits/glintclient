@@ -1,0 +1,270 @@
+package nl.glintclient;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Component;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+
+/** The words of the song you play, big in the sky and in time with the music. The words come from lrclib.net. */
+public final class Lyrics {
+    /** One line and when it starts, in seconds. */
+    public record Line(double at, String text) {
+    }
+
+    private static final Pattern STAMP = Pattern.compile("\\[(\\d+):(\\d+(?:[.:]\\d+)?)]");
+    private static final double DISTANCE = 48;
+    private static final Map<String, List<Line>> KNOWN = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, List<Line>> eldest) {
+            return size() > 40;
+        }
+    };
+    private static MultiBufferSource.BufferSource buffer;
+
+    private static String wanted = "";
+    private static volatile List<Line> lines = List.of();
+    /** Glides from line to line. */
+    private static double place;
+    private static double yaw = Double.NaN;
+    private static double shown;
+    private static long lastFrame;
+    private static int drawnWords;
+
+    public static void tick() {
+        MediaBridge.Song song = Modules.LYRICS.enabled ? Spotify.BRIDGE.song : null;
+        if (song == null) {
+            if (!Modules.LYRICS.enabled) wanted = "";
+            return;
+        }
+        String key = song.title() + "\n" + song.artist();
+        if (key.equals(wanted)) return;
+        wanted = key;
+        place = -1;
+        List<Line> known = KNOWN.get(key);
+        lines = known == null ? List.of() : known;
+        if (known != null) return;
+        Thread.startVirtualThread(() -> {
+            List<Line> found;
+            try {
+                found = search(song.title(), song.artist(), song.duration());
+            } catch (IOException | InterruptedException | RuntimeException e) {
+                Config.warn("lyrics", e);
+                return;
+            }
+            Minecraft.getInstance().execute(() -> {
+                KNOWN.put(key, found);
+                if (!key.equals(wanted)) return;
+                lines = found;
+                if (found.isEmpty()) Notices.add("SkyLyrics", "No timed lyrics for this song", Notices.INFO);
+            });
+        });
+    }
+
+    // ---- Finding the words ----
+
+    /** Without the things that video sites add to a title. */
+    static String clean(String title) {
+        return title.replaceAll("(?i)\\s*[(\\[][^)\\]]*(official|video|audio|lyric|visuali[sz]er|remaster|\\bhd\\b|\\b4k\\b|feat\\.?|ft\\.?|with )[^)\\]]*[)\\]]", "")
+                .replaceAll("(?i)\\s+-\\s+(remaster(ed)?.*|\\d{4} remaster.*|youtube( music)?)$", "")
+                .replaceAll("(?i)\\s+(feat\\.?|ft\\.) .*$", "").trim();
+    }
+
+    /** Public for the automatic test. */
+    public static List<Line> search(String title, String artist, double duration) throws IOException, InterruptedException {
+        String name = clean(title);
+        String by = artist.replaceAll("(?i)( - topic|vevo)$", "").trim();
+        // On video sites the title is often "Artist - Song".
+        int dash = name.indexOf(" - ");
+        if (dash > 0 && (by.isEmpty() || name.toLowerCase().startsWith(by.toLowerCase()) || Spotify.BRIDGE.from.equals("browser"))) {
+            by = name.substring(0, dash).trim();
+            name = name.substring(dash + 3).trim();
+        }
+        if (name.isEmpty()) return List.of();
+        String first = by.split("[,;&]| x ")[0].trim();
+        if (duration > 0 && !first.isEmpty()) {
+            JsonElement exact = get("get?track_name=" + code(name) + "&artist_name=" + code(first) + "&duration=" + Math.round(duration));
+            if (exact != null) {
+                List<Line> found = read(exact.getAsJsonObject());
+                if (!found.isEmpty()) return found;
+            }
+        }
+        JsonElement all = get("search?track_name=" + code(name) + (first.isEmpty() ? "" : "&artist_name=" + code(first)));
+        if (all == null) return List.of();
+        JsonArray songs = all.getAsJsonArray();
+        List<JsonObject> usable = new ArrayList<>();
+        for (JsonElement e : songs) {
+            JsonObject o = e.getAsJsonObject();
+            if (o.has("syncedLyrics") && !o.get("syncedLyrics").isJsonNull() && off(o, duration) < 8) usable.add(o);
+        }
+        return usable.stream().min(Comparator.comparingDouble(o -> off(o, duration))).map(Lyrics::read).orElse(List.of());
+    }
+
+    private static double off(JsonObject o, double duration) {
+        return duration <= 0 || !o.has("duration") || o.get("duration").isJsonNull() ? 0 : Math.abs(o.get("duration").getAsDouble() - duration);
+    }
+
+    private static String code(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private static JsonElement get(String path) throws IOException, InterruptedException {
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        HttpResponse<String> answer = http.send(HttpRequest.newBuilder(URI.create("https://lrclib.net/api/" + path))
+                .timeout(Duration.ofSeconds(25)).header("User-Agent", "Glint Client (https://github.com/eckringag-commits/glintclient)").build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (answer.statusCode() == 404) return null;
+        if (answer.statusCode() != 200) throw new IOException("answer " + answer.statusCode());
+        return JsonParser.parseString(answer.body());
+    }
+
+    private static List<Line> read(JsonObject song) {
+        return song.has("syncedLyrics") && !song.get("syncedLyrics").isJsonNull() ? parse(song.get("syncedLyrics").getAsString()) : List.of();
+    }
+
+    /** Lines such as "[01:23.45] words"; one line can have more than one time. */
+    public static List<Line> parse(String text) {
+        List<Line> all = new ArrayList<>();
+        for (String row : text.split("\n")) {
+            Matcher m = STAMP.matcher(row);
+            List<Double> times = new ArrayList<>();
+            int end = 0;
+            while (m.find() && m.start() == end) {
+                times.add(Integer.parseInt(m.group(1)) * 60 + Double.parseDouble(m.group(2).replace(':', '.')));
+                end = m.end();
+            }
+            String words = row.substring(end).trim();
+            for (double t : times) all.add(new Line(t, words));
+        }
+        all.sort(Comparator.comparingDouble(Line::at));
+        return all;
+    }
+
+    /** For the automatic test: shows these lines for the song that is playing now. */
+    public static void use(List<Line> own) {
+        MediaBridge.Song song = Spotify.BRIDGE.song;
+        wanted = song.title() + "\n" + song.artist();
+        KNOWN.put(wanted, own);
+        lines = own;
+        place = -1;
+        yaw = Double.NaN;
+    }
+
+    public static int drawnWords() {
+        return drawnWords;
+    }
+
+    // ---- In the sky ----
+
+    static void render(PoseStack stack, float viewYaw) {
+        long time = System.nanoTime();
+        double seconds = Math.min((time - lastFrame) / 1e9, 0.1);
+        lastFrame = time;
+        drawnWords = 0;
+        MediaBridge.Song song = Spotify.BRIDGE.song;
+        List<Line> now = lines;
+        boolean on = Modules.LYRICS.enabled && song != null && !now.isEmpty();
+        shown += ((on ? song.playing() ? 1 : 0.4 : 0) - shown) * Math.min(1, seconds * 4);
+        if (!on || shown < 0.02) return;
+
+        double at = song.now() - Modules.lyricsDelay.get();
+        int index = -1;
+        while (index + 1 < now.size() && now.get(index + 1).at <= at) index++;
+        if (Math.abs(index - place) > 4) place = index;
+        place += (index - place) * Math.min(1, seconds * 7);
+
+        // The text stays where it is until you look away, and then it glides along.
+        if (Double.isNaN(yaw)) yaw = viewYaw;
+        double turn = net.minecraft.util.Mth.wrapDegrees(viewYaw - yaw);
+        double slack = Modules.lyricsFollow.on ? 32 : 1000;
+        if (Math.abs(turn) > slack) yaw += (turn - Math.signum(turn) * slack) * Math.min(1, seconds * 5);
+
+        if (buffer == null) buffer = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
+        Font font = Minecraft.getInstance().font;
+        for (int i = Math.max(0, index - 1); i <= Math.min(now.size() - 1, index + (Modules.lyricsNext.on ? 2 : 0)); i++) {
+            double away = i - place;
+            double strength = i == index ? 1 : i < index ? 0.45 - 0.45 * Math.min(1, -away) : 0.42 - 0.16 * (i - index);
+            // The line that has just begun grows out of the one below.
+            double near = Math.clamp(1 - Math.abs(away), 0, 1);
+            strength = Math.clamp(strength * (i == index ? 0.45 + 0.55 * near : 1), 0, 1) * shown;
+            if (strength < 0.04) continue;
+            double end = i + 1 < now.size() ? now.get(i + 1).at : now.get(i).at + 5;
+            double part = i < index ? 1 : i > index ? 0 : Math.clamp((at - now.get(i).at) / Math.clamp((end - now.get(i).at) * 0.85, 0.4, 6), 0, 1);
+            String text = now.get(i).text.isEmpty() ? "\u266a \u266a \u266a" : now.get(i).text;
+            line(stack, font, text, away, 0.62 + 0.38 * near, strength, part);
+        }
+        buffer.endBatch();
+    }
+
+    private static void line(PoseStack stack, Font font, String text, double away, double big, double strength, double part) {
+        double pitch = Math.toRadians(Modules.lyricsHeight.get() - away * 6.4 * Modules.lyricsSize.get());
+        double a = Math.toRadians(yaw);
+        double fx = -Math.sin(a) * Math.cos(pitch);
+        double fy = Math.sin(pitch);
+        double fz = Math.cos(a) * Math.cos(pitch);
+        double rx = -Math.cos(a);
+        double rz = -Math.sin(a);
+        // Up is at right angles to both.
+        double ux = -rz * fy;
+        double uy = rz * fx - rx * fz;
+        double uz = rx * fy;
+        int width = font.width(text);
+        double s = 0.42 * Modules.lyricsSize.get() * big * Math.min(1, 190.0 / width);
+        Matrix4f place = new Matrix4f(stack.last().pose()).mul(new Matrix4f(
+                new Vector4f((float) (rx * s), 0, (float) (rz * s), 0),
+                new Vector4f((float) (-ux * s), (float) (-uy * s), (float) (-uz * s), 0),
+                new Vector4f((float) (-fx * s), (float) (-fy * s), (float) (-fz * s), 0),
+                new Vector4f((float) (fx * DISTANCE), (float) (fy * DISTANCE), (float) (fz * DISTANCE), 1)));
+        double time = Colors.time();
+        String[] words = text.split("(?<= )");
+        int letters = 0;
+        for (String word : words) {
+            float x = font.width(text.substring(0, letters)) - width / 2f;
+            double from = letters / (double) text.length();
+            double to = (letters + word.length()) / (double) text.length();
+            double sung = Math.clamp((part - from) / (to - from), 0, 1);
+            letters += word.length();
+            String style = Modules.lyricsMove.get();
+            double rise = style.equals("Wave") ? Math.sin(time * 2.6 - from * 7) * 1.8 : style.equals("Karaoke") ? -1.6 * Math.sin(sung * Math.PI) : 0;
+            double light = style.equals("Calm") ? 1 : sung;
+            int rgb = Colors.lerp(0xFFFFFF, color(from, time), light);
+            double alpha = strength * (style.equals("Calm") ? 1 : 0.55 + 0.45 * sung);
+            int ink = Colors.alpha(rgb, alpha);
+            int edge = Colors.alpha(Colors.lerp(0x08060E, rgb, 0.22), alpha * 0.75);
+            font.drawInBatch8xOutline(Component.literal(word).getVisualOrderText(), x, (float) (-4 + rise), ink, edge, place, buffer, Wings.FULL);
+            drawnWords++;
+        }
+    }
+
+    private static int color(double t, double time) {
+        return switch (Modules.lyricsColor.get()) {
+            case "White" -> 0xFFFFFF;
+            case "Gold" -> Colors.lerp(0xFFB820, 0xFFF0A0, 0.5 + 0.5 * Math.sin(t * 6 - time * 2));
+            case "Rainbow" -> Colors.hsb(t * 0.6 - time / 5, 0.7, 1);
+            case "Menu color" -> Colors.theme(t);
+            default -> Spotify.accent();
+        };
+    }
+}

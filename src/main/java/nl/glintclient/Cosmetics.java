@@ -22,6 +22,7 @@ public final class Cosmetics {
         Trails.tick(level, player, ticks);
 
         Wings.tick(player);
+        Knives.tick(player);
         JumpCircles.tick(player);
 
         // Halo and wings would block your view in first person.
@@ -83,6 +84,11 @@ public final class Cosmetics {
                 }
             }
         }
+    }
+
+    /** Whether this is you, in the world or in the menu. */
+    public static boolean mine(net.minecraft.client.renderer.entity.state.HumanoidRenderState state) {
+        return Wings.own(state);
     }
 
     public static void hit(Level level, Entity target) {

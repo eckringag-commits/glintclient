@@ -19,6 +19,7 @@ public final class Hud {
         Spotify.render(g, mc.font);
         Waypoints.renderHud(g, mc);
         NetherSearch.render(g, mc.font, mc.player);
+        Notices.render(g, mc.font);
         if (Freecam.active()) {
             g.drawCenteredString(mc.font, "Freecam", g.guiWidth() / 2, 4 + Spotify.topSpace(), 0xFF000000 | Colors.theme(0));
         }

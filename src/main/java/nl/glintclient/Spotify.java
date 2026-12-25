@@ -43,17 +43,22 @@ public final class Spotify {
     private static double shown;
     private static long lastFrame;
 
+    static int accent() {
+        return accent;
+    }
+
     private static Layout layout() {
         return Modules.spotifyStyle.is("Compact") ? COMPACT : CARD;
     }
 
     public static void tick(Minecraft mc) {
-        String wanted = !Modules.SPOTIFY.enabled ? null : Modules.spotifySource.is("App only") ? "spotify" : "auto";
+        String wanted = !Modules.SPOTIFY.enabled && !Modules.LYRICS.enabled ? null : Modules.spotifySource.is("App only") ? "spotify" : "auto";
         if (!java.util.Objects.equals(wanted, running)) {
             running = wanted;
             BRIDGE.stop();
             if (wanted != null) BRIDGE.start(Config.dir(), wanted);
         }
+        Lyrics.tick();
         if (running == null) return;
         if (mc.screen == null) {
             if (Modules.spotifyNext.pressed()) command("NEXT");

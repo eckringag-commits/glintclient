@@ -72,6 +72,7 @@ public final class WorldRender {
             Trails.render(stack.last(), out, camera.position(), mc.player, partial);
             finish(context, type);
         }
+        Lyrics.render(stack, camera.yRot());
         if (JumpCircles.count() > 0) {
             JumpCircles.render(stack, context.consumers().getBuffer(glow(false)), camera.position());
             finish(context, glow(false));

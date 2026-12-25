@@ -61,6 +61,7 @@ public final class GlintClient implements ClientModInitializer {
             Cosmetics.tick(mc);
             Waypoints.tick(mc);
             Spotify.tick(mc);
+            Notices.tick(mc);
             Shorts.tick(mc);
             Sounds.tick(mc);
         });
@@ -75,6 +76,7 @@ public final class GlintClient implements ClientModInitializer {
             if (renderer instanceof AvatarRenderer<?> avatar) {
                 helper.register(new Wings(avatar));
                 helper.register(new Extras(avatar));
+                helper.register(new Skin3D(avatar));
             }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glintclient", "hud"), Hud::render);

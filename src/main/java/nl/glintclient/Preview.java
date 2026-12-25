@@ -51,6 +51,8 @@ public final class Preview {
                 : hoverChoice == Modules.auraCircle || Modules.auraStyle.is("Magic Circle") && hoverChoice != Modules.auraStyle
                 ? Modules.auraCircle : Modules.auraStyle;
         if (m == Modules.JUMP) return hoverChoice == Modules.jumpColor ? Modules.jumpColor : Modules.jumpStyle;
+        if (m == Modules.KNIFE) return hoverChoice == Modules.knifeFinish ? Modules.knifeFinish : Modules.knifeStyle;
+        if (m == Modules.SKIN_3D) return Modules.skinWho;
         if (m == Modules.SKY) return Modules.skyStyle;
         if (m == Modules.HAZE) return Modules.hazeColor;
         if (m == Modules.LAMPS) return Modules.lampStyle;
@@ -102,6 +104,9 @@ public final class Preview {
             Identifier sky = sky(option);
             if (sky == null) text = "Loading...";
             else g.blit(sky, x, y, x + WIDTH, y + PICTURE, 0, 1, 0, 1);
+        } else if (m == Modules.KNIFE) {
+            Knives.picture(g, x, y, PICTURE, option(Modules.knifeStyle), option(Modules.knifeFinish));
+            text = option(Modules.knifeStyle) + ", " + option(Modules.knifeFinish);
         } else if (m == Modules.HAZE) {
             haze(g, x, y);
         } else if (m == Modules.LAMPS || m == Modules.WAYPOINTS) {
@@ -109,6 +114,7 @@ public final class Preview {
             g.blit(Identifier.fromNamespaceAndPath("glintclient", "textures/preview/" + file + ".png"),
                     x, y, x + WIDTH, y + PICTURE, 0, 1, 0, 1);
         } else {
+            if (m == Modules.SKIN_3D) text = "Your skin";
             for (int i = 0; i < PICTURE; i++) {
                 g.fill(x, y + i, x + WIDTH, y + i + 1, 0xFF000000 | Colors.lerp(0x3A4660, 0x14161E, (double) i / PICTURE));
             }
@@ -184,6 +190,9 @@ public final class Preview {
             // Closer, on the head.
             zoom = (float) (78 / Math.max(1, Modules.haloSize.get()));
             up = 0.72f;
+        } else if (m == Modules.SKIN_3D) {
+            zoom = 56;
+            up = 0;
         } else {
             zoom = 62;
             up = 0.1f;

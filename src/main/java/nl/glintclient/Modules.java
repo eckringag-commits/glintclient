@@ -89,7 +89,29 @@ public final class Modules {
             "Colored hitboxes, like F3 + B. Walls hide them and the size stays normal.",
             boxPlayers, boxMobs, boxOther, boxTarget, boxRainbow, boxHue, boxWidth, boxRange);
 
+    public static final Choice knifeStyle = new Choice("Style", "Karambit", () -> KnifeShape.STYLES);
+    public static final Choice knifeFinish = new Choice("Skin", "Rainbow Fade", () -> KnifeShape.FINISHES);
+    public static final Toggle knifeTricks = new Toggle("Tricks", true);
+    public static final Setting.Key knifeInspect = new Setting.Key("Inspect", GLFW.GLFW_KEY_I);
+    public static final Slider knifeSize = new Slider("Size", 0.5, 1.6, 0.1, 1, "x");
+    public static final Toggle knifeAxes = new Toggle("Also for axes", false);
+    public static final Toggle knifeGlow = new Toggle("Glow in the dark", false);
+    public static final Slider knifeHueA = new Slider("Custom color 1", 0, 360, 5, 280, "\u00b0");
+    public static final Slider knifeHueB = new Slider("Custom color 2", 0, 360, 5, 180, "\u00b0");
+    public static final Module KNIFE = new Module("Visuals", "Knives", false,
+            "Your sword looks like a knife that spins when you take it. Damage and reach stay the same.",
+            knifeStyle, knifeFinish, knifeTricks, knifeInspect, knifeSize, knifeAxes, knifeGlow, knifeHueA, knifeHueB);
+
     // Cosmetics
+    public static final Choice skinWho = new Choice("For", "Everyone", "Only me");
+    public static final Slider skinDepth = new Slider("Thickness", 0.4, 2, 0.1, 1, "");
+    public static final Toggle skinHat = new Toggle("Hair and hat", true);
+    public static final Toggle skinBody = new Toggle("Jacket and sleeves", true);
+    public static final Toggle skinLegs = new Toggle("Trousers", true);
+    public static final Module SKIN_3D = new Module("Cosmetics", "3D Skins", false,
+            "Hair, hats and jackets of skins stick out in 3D. Parts under armor stay flat.",
+            skinWho, skinDepth, skinHat, skinBody, skinLegs);
+
     public static final Choice trailStyle = new Choice("Style", "Rainbow Ribbon", Trails::names);
     public static final Slider trailLength = new Slider("Ribbon length", 0.5, 8, 0.5, 2, "s");
     public static final Slider trailSize = new Slider("Size", 0.2, 3, 0.1, 1, "x");
@@ -210,10 +232,22 @@ public final class Modules {
     public static final Choice themeColor =
             new Choice("Color", "Purple", "Blue", "Cyan", "Green", "Orange", "Red", "Pink", "Rainbow");
     public static final Choice themeSize = new Choice("Menu size", "Small", "Normal", "Big");
+    public static final Toggle themeSmooth = new Toggle("Smooth animations", true);
+    public static final Slider themeSpeed = new Slider("Animation speed", 0.4, 2.5, 0.1, 1, "x");
     public static final Module THEME = new Module("HUD", "Theme", true,
-            "Color and size of the menu.", themeColor, themeSize,
+            "Color, size and movement of the menu.", themeColor, themeSize, themeSmooth, themeSpeed,
             new Action("Reset windows", ClickGui::resetPanels),
             new Action("Update Glint Client", Updater::click));
+
+    public static final Choice noticePosition = new Choice("Position", "Bottom Right", "Bottom Left", "Top Right", "Top Left", "Top Center", "Bottom Center");
+    public static final Slider noticeTime = new Slider("Stays for", 1, 10, 0.5, 3, "s");
+    public static final Toggle noticeModules = new Toggle("Modules on and off", true);
+    public static final Toggle noticeMessages = new Toggle("Messages of the client", true);
+    public static final Toggle noticeSongs = new Toggle("New song", true);
+    public static final Toggle noticeArmor = new Toggle("Items almost broken", true);
+    public static final Module NOTICES = new Module("HUD", "Notifications", true,
+            "Cards that slide in: modules, songs, warnings and messages.",
+            noticePosition, noticeTime, noticeModules, noticeMessages, noticeSongs, noticeArmor);
 
     // Media
     public static final Choice spotifyPlace = new Choice("Position", "Top Center", "Top Left", "Top Right");
@@ -226,6 +260,17 @@ public final class Modules {
     public static final Module SPOTIFY = new Module("Media", "Spotify", false,
             "Shows the song you play in the Spotify app or in your browser. Windows and Mac.",
             spotifyStyle, spotifySource, spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
+
+    public static final Choice lyricsColor = new Choice("Color", "Album cover", "White", "Gold", "Rainbow", "Menu color");
+    public static final Choice lyricsMove = new Choice("Style", "Karaoke", "Wave", "Calm");
+    public static final Slider lyricsSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
+    public static final Slider lyricsHeight = new Slider("Height", 5, 65, 1, 24, "\u00b0");
+    public static final Slider lyricsDelay = new Slider("Later or earlier", -5, 5, 0.1, 0, "s");
+    public static final Toggle lyricsNext = new Toggle("Show the next lines", true);
+    public static final Toggle lyricsFollow = new Toggle("Turn along with you", true);
+    public static final Module LYRICS = new Module("Media", "SkyLyrics", false,
+            "The words of your song in the sky. Sends the title and artist to lrclib.net to find them.",
+            lyricsMove, lyricsColor, lyricsSize, lyricsHeight, lyricsDelay, lyricsNext, lyricsFollow);
 
     public static final Choice shortsSite = new Choice("Site", "YouTube Shorts", "TikTok");
     public static final Choice shortsPlace = new Choice("Position", "Middle Right", "Middle Left", "Top Right", "Top Left",
@@ -290,7 +335,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, TRAIL, HALO, AURA, JUMP, WINGS, CAPE,
-            WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, CAPE,
+            WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, NOTICES, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

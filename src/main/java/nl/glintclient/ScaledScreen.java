@@ -16,7 +16,7 @@ public abstract class ScaledScreen extends Screen {
     private static final String[] TABS = {"Modules", "Waypoints", "Sounds"};
     private static final int TAB_WIDTH = 64;
 
-    private final long opened = System.currentTimeMillis();
+    protected final long opened = System.currentTimeMillis();
 
     protected ScaledScreen(String title) {
         super(Component.literal(title));
@@ -59,7 +59,7 @@ public abstract class ScaledScreen extends Screen {
         dots(g);
         // A short pop when the menu opens.
         double t = Math.min(1, (System.currentTimeMillis() - opened) / 180.0);
-        if (t < 1) {
+        if (t < 1 && !(this instanceof ClickGui) && Modules.themeSmooth.on) {
             float grow = (float) (1 - 0.12 * Math.pow(1 - t, 3));
             float cx = viewWidth() / 2f;
             float cy = viewHeight() / 2f;
@@ -90,10 +90,16 @@ public abstract class ScaledScreen extends Screen {
         return Colors.alpha(Colors.theme(0), alpha);
     }
 
+    /** A soft dark edge, so windows float above the world. */
+    protected static void shadow(GuiGraphics g, int x, int y, int w, int h) {
+        for (int i = 3; i > 0; i--) Draw.rounded(g, x - i, y - i + 1, w + 2 * i, h + 2 * i, 4 + i, 0x12000000);
+    }
+
     /** Flat dark window with a colored title bar. */
     protected final void window(GuiGraphics g, int x, int y, int w, int h, String title) {
-        g.fill(x, y, x + w, y + 15, accent(0.95));
-        g.fill(x, y + 15, x + w, y + h, BACKGROUND);
+        shadow(g, x, y, w, h);
+        Draw.rounded(g, x, y, w, 15, 4, accent(0.95), true, false);
+        Draw.rounded(g, x, y + 15, w, h - 15, 4, BACKGROUND, false, true);
         g.drawCenteredString(font, title, x + w / 2, y + 4, 0xFFFFFFFF);
     }
 
@@ -102,7 +108,11 @@ public abstract class ScaledScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             int x = tabX(i);
             boolean over = mx >= x && mx < x + TAB_WIDTH && my >= 0 && my < 15;
-            g.fill(x, 0, x + TAB_WIDTH, 15, i == current ? accent(0.95) : over ? 0xE0383838 : BACKGROUND);
+            boolean first = i == 0;
+            boolean end = i == TABS.length - 1;
+            int tint = i == current ? accent(0.95) : over ? 0xE0383838 : BACKGROUND;
+            g.fill(x, 0, x + TAB_WIDTH, 11, tint);
+            for (int k = 0; k < 4; k++) g.fill(x + (first ? k : 0), 11 + k, x + TAB_WIDTH - (end ? k : 0), 12 + k, tint);
             g.drawCenteredString(font, TABS[i], x + TAB_WIDTH / 2, 4, i == current || over ? 0xFFFFFFFF : 0xFFB8B8B8);
         }
     }

@@ -82,6 +82,7 @@ public final class ClientTest implements FabricClientGameTest {
             c.runOnClient(mc -> Modules.glintStyle.set("Galaxy"));
 
             cosmetics(c, world);
+            styles(c, world);
 
             // Every sky has to load, including the ones from a folder and a pack.
             check(Skies.names().contains("My Panorama"), "sky from folder missing: " + Skies.names());
@@ -292,7 +293,8 @@ public final class ClientTest implements FabricClientGameTest {
                     {Modules.SKY, Modules.skyStyle, "Vaporwave"}, {Modules.SKY, Modules.skyStyle, "Aurora"},
                     {Modules.HAZE, Modules.hazeColor, "Pink"}, {Modules.LAMPS, Modules.lampStyle, "Modern"},
                     {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"},
-                    {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
+                    {Modules.KNIFE, Modules.knifeStyle, "Hunter"}, {Modules.KNIFE, Modules.knifeFinish, "Galaxy"},
+                    {Modules.SKIN_3D, Modules.skinWho, "Only me"}, {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
             for (int i = 0; i < pictures.length; i++) {
                 Module m = (Module) pictures[i][0];
                 nl.glintclient.Setting.Choice choice = (nl.glintclient.Setting.Choice) pictures[i][1];
@@ -303,7 +305,7 @@ public final class ClientTest implements FabricClientGameTest {
                     ((ClickGui) mc.screen).open(m);
                     choice.open = true;
                 });
-                c.waitTick();
+                c.waitTicks(14);
                 double[] spot = c.computeOnClient(mc -> ((ClickGui) mc.screen).centerOf(choice, option));
                 c.getInput().setCursorPos(spot[0], spot[1]);
                 c.waitTicks(m == Modules.CAPE || m == Modules.SKY ? 40 : 4);
@@ -672,6 +674,146 @@ public final class ClientTest implements FabricClientGameTest {
     }
 
     /** Capes, 3D wings and hitboxes. */
+    /** Knives, 3D skins, words in the sky and notifications. */
+    private static void styles(ClientGameTestContext c, TestSingleplayerContext world) {
+        var server = world.getServer();
+        server.runCommand("item replace entity @a armor.chest with minecraft:air");
+        server.runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+        c.runOnClient(mc -> {
+            for (Module m : Modules.ALL) m.enabled = m == Modules.KNIFE;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.player.setXRot(5);
+            mc.player.setYRot(0);
+        });
+        for (int i = 0; i < Modules.knifeStyle.options().size(); i++) {
+            int n = i;
+            c.runOnClient(mc -> {
+                Modules.knifeStyle.set(Modules.knifeStyle.options().get(n));
+                Modules.knifeFinish.set(Modules.knifeFinish.options().get(n * 5 % 11));
+            });
+            c.waitTicks(20);
+            c.takeScreenshot("knife-" + n);
+        }
+        for (String style : new String[] {"Karambit", "Butterfly"}) {
+            c.runOnClient(mc -> {
+                Modules.knifeStyle.set(style);
+                Modules.knifeFinish.set("Rainbow Fade");
+                nl.glintclient.Knives.inspect();
+            });
+            for (int i = 0; i < 4; i++) {
+                c.waitTicks(13);
+                c.takeScreenshot("knife-inspect-" + style + i);
+            }
+            c.waitTicks(20);
+        }
+        server.runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword[enchantment_glint_override=true]");
+        c.waitTicks(6);
+        c.takeScreenshot("knife-draw");
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(3);
+        c.takeScreenshot("knife-swing");
+
+        // A skin with hair, a collar and stripes in the second layer.
+        c.runOnClient(mc -> {
+            var image = new com.mojang.blaze3d.platform.NativeImage(64, 64, true);
+            for (int y = 0; y < 64; y++) {
+                for (int x = 0; x < 64; x++) {
+                    boolean upper = y < 16 && x >= 32 || y >= 32 && y < 48 && x < 56 || y >= 48 && (x < 16 || x >= 48);
+                    int color = y < 16 ? 0xFFE0B090 : y < 32 && x >= 16 && x < 40 ? 0xFF3050A0 : 0xFF404858;
+                    if (upper) {
+                        boolean head = y < 16;
+                        color = head ? y < 8 || y < 10 || x % 3 == 0 && y < 13 || x >= 56 ? 0xFF5A2E12 + (x * 7 + y * 5) % 3 * 0x0A0804 : 0
+                                : (x + y) % 4 < 2 ? 0xFFE8C040 : 0;
+                    }
+                    image.setPixel(x, y, color);
+                }
+            }
+            mc.getTextureManager().register(mc.player.getSkin().body().texturePath(),
+                    new net.minecraft.client.renderer.texture.DynamicTexture(() -> "test skin", image));
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            Modules.SKIN_3D.enabled = false;
+        });
+        c.waitTicks(10);
+        c.takeScreenshot("skin-flat");
+        c.runOnClient(mc -> Modules.SKIN_3D.enabled = true);
+        c.waitTicks(5);
+        c.takeScreenshot("skin-front");
+        int faces = c.computeOnClient(mc -> nl.glintclient.Skin3D.faces(
+                (net.minecraft.client.renderer.entity.state.AvatarRenderState) mc.getEntityRenderDispatcher().extractEntity(mc.player, 1)));
+        System.out.println("[test] 3D skin faces " + faces);
+        check(faces > 1000 && faces < 9000, "3D skin has " + faces + " faces");
+        c.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        c.waitTicks(3);
+        c.takeScreenshot("skin-back");
+        server.runCommand("item replace entity @a armor.head with minecraft:diamond_helmet");
+        c.waitTicks(4);
+        c.takeScreenshot("skin-helmet");
+        server.runCommand("item replace entity @a armor.head with minecraft:air");
+        c.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+        c.waitTicks(4);
+        c.takeScreenshot("skin-inventory");
+        c.setScreen(() -> null);
+
+        // Words made up for this test.
+        c.runOnClient(mc -> {
+            for (Module m : Modules.ALL) m.enabled = m == Modules.LYRICS;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.player.setXRot(-20);
+            nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, 11, 60, System.nanoTime());
+            var words = nl.glintclient.Lyrics.parse("[00:05.00] A line that is over\n[00:10.50] Glowing letters over the hills\n"
+                    + "[00:17.00] This one is next\n[00:20.00]\n[00:23.10][00:40.00] This line comes twice and is a lot longer than the other ones are");
+            check(words.size() == 6 && words.get(5).at() == 40 && words.get(1).at() == 10.5, "reading lyrics " + words);
+            nl.glintclient.Lyrics.use(words);
+        });
+        for (String style : Modules.lyricsMove.options()) {
+            c.runOnClient(mc -> {
+                Modules.lyricsMove.set(style);
+                Modules.lyricsColor.set(style.equals("Wave") ? "Rainbow" : style.equals("Calm") ? "White" : "Gold");
+                nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, 11, 60, System.nanoTime());
+            });
+            c.waitTicks(50);
+            c.takeScreenshot("lyrics-" + style);
+        }
+        check(c.computeOnClient(mc -> nl.glintclient.Lyrics.drawnWords()) > 5, "lyrics are not drawn");
+        try {
+            System.out.println("[test] lyrics service: " + nl.glintclient.Lyrics.search("Never Gonna Give You Up (Official Video)", "Rick Astley", 213).size() + " lines");
+        } catch (java.io.IOException | InterruptedException e) {
+            System.out.println("[test] lyrics service: " + e);
+        }
+
+        // Notifications.
+        c.runOnClient(mc -> {
+            Modules.NOTICES.enabled = true;
+            mc.player.setXRot(10);
+        });
+        c.waitTicks(3);
+        c.runOnClient(mc -> {
+            Modules.HALO.enabled = true;
+            Modules.LYRICS.enabled = false;
+            nl.glintclient.Access.message("This is a longer message of the client that needs two lines");
+        });
+        server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[damage=520]");
+        c.waitTicks(5);
+        c.takeScreenshot("notices-coming");
+        c.waitTicks(15);
+        c.takeScreenshot("notices");
+        check(c.computeOnClient(mc -> nl.glintclient.Notices.count()) >= 4, "notifications");
+        c.runOnClient(mc -> Modules.noticePosition.set("Top Center"));
+        c.waitTicks(5);
+        c.takeScreenshot("notices-center");
+        c.waitTicks(80);
+        check(c.computeOnClient(mc -> nl.glintclient.Notices.count()) == 0, "notifications stay");
+        System.out.println("[test] knives, skins, lyrics and notifications");
+        c.runOnClient(mc -> {
+            Modules.noticePosition.set("Bottom Right");
+            nl.glintclient.Spotify.BRIDGE.song = null;
+            for (Module m : Modules.ALL) m.enabled = m == Modules.GLINT;
+        });
+        server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[enchantment_glint_override=true]");
+        server.runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword[enchantment_glint_override=true]");
+        c.waitTicks(5);
+    }
+
     private static void cosmetics(ClientGameTestContext c, TestSingleplayerContext world) {
         var server = world.getServer();
         c.runOnClient(mc -> {

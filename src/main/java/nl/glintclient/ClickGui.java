@@ -60,6 +60,13 @@ public final class ClickGui extends ScaledScreen {
     private final Map<Object, Double> animations = new HashMap<>();
     private Module open;
     private int scroll;
+    /** What you see of it: glides to the number above. */
+    private double glide;
+    private double seconds;
+    private long lastFrame;
+    /** The window that is just closing. */
+    private Module closing;
+    private double window;
     private String search = "";
     private Setting.Slider sliding;
     private Setting.Text typing;
@@ -88,8 +95,11 @@ public final class ClickGui extends ScaledScreen {
     }
 
     public void open(Module m) {
+        if (m == null && open != null) closing = open;
+        if (m != null && open == null) window = 0;
         open = m;
         scroll = 0;
+        glide = 0;
         typing = null;
         binding = false;
         sliding = null;
@@ -131,7 +141,11 @@ public final class ClickGui extends ScaledScreen {
     }
 
     private int panelHeight(int i) {
-        return PANELS[i].collapsed ? TITLE : listOffset(i) + modules(i).size() * LINE + 1;
+        return (int) Math.round(animations.getOrDefault(PANELS[i], (double) fullHeight(i)));
+    }
+
+    private int fullHeight(int i) {
+        return PANELS[i].collapsed ? TITLE : listOffset(i) + modules(i).size() * LINE + 3;
     }
 
     /** Middle of a module line in window pixels; used by the automatic test. */
@@ -148,7 +162,7 @@ public final class ClickGui extends ScaledScreen {
 
     /** Middle of an unfolded option in window pixels; used by the automatic test. */
     public double[] centerOf(Setting.Choice choice, String option) {
-        int y = listTop() - scroll;
+        int y = listTop() - (int) Math.round(glide);
         for (Row row : rows()) {
             if (row.setting == choice && option.equals(row.option)) return new double[] {(left() + 40) * pixels(), (y + 6) * pixels()};
             if (row.setting == choice && option.equals(row.second)) {
@@ -163,10 +177,11 @@ public final class ClickGui extends ScaledScreen {
         List<Row> rows = new ArrayList<>();
         for (Setting s : open.settings) {
             rows.add(new Row(s, null, null, false, s instanceof Setting.GlintPreview ? 26 : 16));
-            if (s instanceof Setting.Choice c && c.open) {
+            if (s instanceof Setting.Choice c && (c.open || fold(c) > 0.03)) {
+                int height = Math.max(1, (int) Math.round(12 * fold(c)));
                 List<String> all = c.options();
                 for (int i = 0; i < all.size(); i += 2) {
-                    rows.add(new Row(s, all.get(i), i + 1 < all.size() ? all.get(i + 1) : null, false, 12));
+                    rows.add(new Row(s, all.get(i), i + 1 < all.size() ? all.get(i + 1) : null, false, height));
                 }
             }
         }
@@ -213,20 +228,57 @@ public final class ClickGui extends ScaledScreen {
     }
 
     private double animate(Object key, boolean on) {
-        double now = animations.getOrDefault(key, on ? 1.0 : 0.0);
-        now += ((on ? 1 : 0) - now) * 0.25;
+        return glide(key, on ? 1 : 0, 14);
+    }
+
+    /** Moves to its goal as fast at 30 as at 300 frames per second. */
+    private double glide(Object key, double goal, double speed) {
+        double now = animations.getOrDefault(key, goal);
+        now = toward(now, goal, speed);
         animations.put(key, now);
         return now;
+    }
+
+    private double toward(double now, double goal, double speed) {
+        if (!Modules.themeSmooth.on || Math.abs(goal - now) < 0.002) return goal;
+        return now + (goal - now) * (1 - Math.exp(-seconds * speed * Modules.themeSpeed.get()));
+    }
+
+    /** 0 is folded, 1 is unfolded. */
+    private double fold(Setting.Choice c) {
+        return animations.getOrDefault(c, c.open ? 1.0 : 0.0);
+    }
+
+    /** How far a window has come in; every next one starts a little later. */
+    private double entrance(int i) {
+        if (!Modules.themeSmooth.on) return 1;
+        double t = ((System.currentTimeMillis() - opened) * Modules.themeSpeed.get() - i * 32) / 300.0;
+        return 1 - Math.pow(1 - Math.clamp(t, 0, 1), 3);
     }
 
     // ---- Drawing ----
 
     @Override
     protected void draw(GuiGraphics g, int mx, int my, float delta) {
+        long now = System.nanoTime();
+        seconds = lastFrame == 0 ? 0 : Math.min((now - lastFrame) / 1e9, 0.1);
+        lastFrame = now;
+        for (int i = 0; i < PANELS.length; i++) glide(PANELS[i], fullHeight(i), 16);
+        if (open != null) {
+            for (Setting s : open.settings) if (s instanceof Setting.Choice c) animations.put(c, toward(fold(c), c.open ? 1 : 0, 16));
+        }
+        window = toward(window, open != null ? 1 : 0, open != null ? 15 : 20);
         // Nothing behind the settings window reacts to the mouse.
         int px = open == null ? mx : -1000;
         tabs(g, 0, px, my);
-        for (int i = 0; i < PANELS.length; i++) drawPanel(g, i, px, my);
+        for (int i = 0; i < PANELS.length; i++) {
+            double in = entrance(i);
+            if (in <= 0) continue;
+            g.pose().pushMatrix();
+            g.pose().translate(0, (float) ((1 - in) * -(panelY(i) + panelHeight(i) + 6)));
+            drawPanel(g, i, px, my);
+            g.pose().popMatrix();
+        }
 
         String hint = Shorts.lastFailure != null ? Shorts.lastFailure : Skies.error != null && Modules.SKY.enabled ? Skies.error
                 : "Left click: toggle    Right click: settings    Type to search";
@@ -235,10 +287,25 @@ public final class ClickGui extends ScaledScreen {
         if (notice != null) hint = notice;
         g.drawCenteredString(font, fit(hint, viewWidth() - 10), viewWidth() / 2, viewHeight() - 11, 0xFFB4B4B4);
 
-        if (open != null) {
+        if (open != null) closing = null;
+        if (open != null || closing != null && window > 0.03) {
             g.nextStratum();
-            g.fill(0, 0, viewWidth(), viewHeight(), 0x78000000);
-            drawSettings(g, mx, my);
+            g.fill(0, 0, viewWidth(), viewHeight(), (int) (0x78 * Math.min(1, window)) << 24);
+            Module real = open;
+            if (open == null) open = closing;
+            float size = (float) (0.80 + 0.20 * window);
+            float cx = viewWidth() / 2f;
+            // Leaves downwards, comes from below.
+            float drop = (float) ((1 - window) * viewHeight() * (real == null ? 1.0 : 0.25));
+            g.pose().pushMatrix();
+            g.pose().translate(cx, viewHeight() / 2f + drop);
+            g.pose().scale(size, size);
+            g.pose().translate(-cx, -viewHeight() / 2f);
+            drawSettings(g, real == null ? -1000 : mx, my);
+            g.pose().popMatrix();
+            open = real;
+        } else {
+            closing = null;
         }
     }
 
@@ -246,11 +313,15 @@ public final class ClickGui extends ScaledScreen {
         Panel p = PANELS[i];
         int x = panelX(i);
         int y = panelY(i);
-        g.fill(x, y, x + PANEL_WIDTH, y + TITLE, accent(0.95));
+        int height = panelHeight(i);
+        boolean flat = height <= TITLE + 3;
+        shadow(g, x, y, PANEL_WIDTH, height);
+        Draw.rounded(g, x, y, PANEL_WIDTH, TITLE, 4, accent(0.95), true, flat);
         g.drawCenteredString(font, p.title, x + PANEL_WIDTH / 2, y + 4, 0xFFFFFFFF);
         triangle(g, x + PANEL_WIDTH - 11, y + 6, p.collapsed);
-        if (p.collapsed) return;
-        g.fill(x, y + TITLE, x + PANEL_WIDTH, y + panelHeight(i), BACKGROUND);
+        if (flat) return;
+        Draw.rounded(g, x, y + TITLE, PANEL_WIDTH, height - TITLE, 4, BACKGROUND, false, true);
+        g.enableScissor(x, y + TITLE, x + PANEL_WIDTH, y + height - 1);
         if (i == SEARCH) {
             g.fill(x + 3, y + TITLE + 3, x + PANEL_WIDTH - 3, y + TITLE + 16, search.isEmpty() ? 0xFF3C3C3C : accent(1));
             g.fill(x + 4, y + TITLE + 4, x + PANEL_WIDTH - 4, y + TITLE + 15, 0xFF161616);
@@ -263,15 +334,20 @@ public final class ClickGui extends ScaledScreen {
         for (Module m : modules(i)) {
             boolean over = inside(mx, my, x, ly, PANEL_WIDTH, LINE);
             double a = i == SEARCH ? m.enabled ? 1 : 0 : animate(m, m.enabled);
-            if (over) g.fill(x, ly, x + PANEL_WIDTH, ly + LINE, 0x28FFFFFF);
+            double hover = glide(List.of("hover", i, m.name), over ? 1 : 0, over ? 30 : 9);
+            if (hover > 0.02) g.fill(x, ly, x + PANEL_WIDTH, ly + LINE, Colors.alpha(0xFFFFFF, 0.16 * hover));
             if (a > 0.02) {
                 // The highlight grows from the left when a module goes on.
                 g.fill(x, ly, x + (int) Math.round(PANEL_WIDTH * a), ly + LINE, accent(0.28));
                 g.fill(x, ly, x + 2, ly + (int) Math.round(LINE * a), accent(1));
             }
-            g.drawString(font, m.name, x + 7, ly + 3, m.enabled ? 0xFFFFFFFF : over ? 0xFFE0E0E0 : 0xFFB8B8B8);
+            g.pose().pushMatrix();
+            g.pose().translate((float) (2.5 * hover), 0);
+            g.drawString(font, m.name, x + 7, ly + 3, 0xFF000000 | Colors.lerp(0xB8B8B8, 0xFFFFFF, Math.max(a, hover * 0.6)));
+            g.pose().popMatrix();
             ly += LINE;
         }
+        g.disableScissor();
     }
 
     private void triangle(GuiGraphics g, int x, int y, boolean collapsed) {
@@ -285,12 +361,14 @@ public final class ClickGui extends ScaledScreen {
         int x = left();
         int y = top();
         int h = windowHeight();
-        g.fill(x - 1, y - 1, x + W + 1, y + h + 1, accent(0.6));
-        g.fill(x, y, x + W, y + h, 0xFF1A1A1A);
-        g.fill(x, y, x + W, y + TITLE, accent(1));
+        shadow(g, x - 1, y - 1, W + 2, h + 2);
+        Draw.rounded(g, x - 1, y - 1, W + 2, h + 2, 5, accent(0.6));
+        Draw.rounded(g, x, y, W, TITLE, 4, accent(1), true, false);
+        Draw.rounded(g, x, y + TITLE, W, h - TITLE, 4, 0xFF1A1A1A, false, true);
         g.drawCenteredString(font, open.name, x + W / 2, y + 4, 0xFFFFFFFF);
         boolean cross = inside(mx, my, x + W - 17, y, 17, TITLE);
-        g.fill(x + W - 17, y, x + W, y + TITLE, cross ? 0xFFD03A3A : 0x40000000);
+        double red = glide("cross", cross ? 1 : 0, 20);
+        Draw.rounded(g, x + W - 15, y + 2, 12, 11, 3, Colors.alpha(Colors.lerp(0, 0xD03A3A, red), 0.25 + 0.75 * red));
         g.drawCenteredString(font, "x", x + W - 8, y + 3, 0xFFFFFFFF);
 
         int line = y + TITLE + 4;
@@ -300,7 +378,7 @@ public final class ClickGui extends ScaledScreen {
             line += 10;
         }
 
-        if (pictured()) {
+        if (pictured() && window > 0.9) {
             int px = x + W + 8;
             int py = pictureTop();
             g.fill(px - 1, py - 1, px + Preview.WIDTH + 1, py + Preview.HEIGHT + 1, accent(0.6));
@@ -315,19 +393,23 @@ public final class ClickGui extends ScaledScreen {
         int visible = visible();
         int total = total();
         scroll = Math.clamp(scroll, 0, Math.max(0, total - visible));
+        glide = Math.clamp(toward(glide, scroll, 18), 0, Math.max(0, total - visible));
         g.enableScissor(x, top, x + W, top + visible);
-        int ry = top - scroll;
+        int ry = top - (int) Math.round(glide);
         for (Row row : rows) {
             if (ry + row.height > top && ry < top + visible) {
                 boolean over = my >= top && my < top + visible && inside(mx, my, x + 2, ry, W - 8, row.height);
+                boolean folding = row.option != null && row.height < 12;
+                if (folding) g.enableScissor(x, ry, x + W, ry + row.height);
                 drawRow(g, row, x + 2, ry, W - 8, over, mx);
+                if (folding) g.disableScissor();
             }
             ry += row.height;
         }
         g.disableScissor();
         if (total > visible) {
             int bar = Math.max(12, visible * visible / total);
-            int at = top + (visible - bar) * scroll / (total - visible);
+            int at = top + (int) Math.round((visible - bar) * glide / (total - visible));
             g.fill(x + W - 4, top, x + W - 2, top + visible, 0xFF2A2A2A);
             g.fill(x + W - 4, at, x + W - 2, at + bar, accent(1));
         }
@@ -335,16 +417,21 @@ public final class ClickGui extends ScaledScreen {
         int by = y + h - 18;
         g.fill(x + 6, by, x + W - 6, by + 1, 0xFF333333);
         checkbox(g, x + 6, by + 5, animate("active", open.enabled));
-        g.drawString(font, "Active", x + 20, by + 6, TEXT);
+        g.drawString(font, "Active", x + 28, by + 6, TEXT);
         String hint = notice != null && open == Modules.THEME ? fit(notice, W - 90) : "Esc or right click: close";
         g.drawString(font, hint, x + W - 6 - font.width(hint), by + 6, 0xFF6E6E6E);
     }
 
     private void checkbox(GuiGraphics g, int x, int y, double a) {
-        g.fill(x, y, x + 10, y + 10, a > 0.5 ? accent(1) : 0xFF555555);
-        g.fill(x + 1, y + 1, x + 9, y + 9, 0xFF161616);
-        int r = (int) Math.round(3 * a);
-        if (r > 0) g.fill(x + 5 - r, y + 5 - r, x + 5 + r, y + 5 + r, accent(1));
+        // A little switch, drawn in half pixels.
+        int on = accent(1) & 0xFFFFFF;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(0.5f, 0.5f);
+        Draw.rounded(g, 0, 1, 36, 18, 9, 0xFF000000 | Colors.lerp(0x4A4A4A, on, a));
+        g.pose().translate((float) (18 * a), 0);
+        Draw.rounded(g, 2, 3, 14, 14, 7, 0xFFFFFFFF);
+        g.pose().popMatrix();
     }
 
     private String fit(String text, int space) {
@@ -384,7 +471,7 @@ public final class ClickGui extends ScaledScreen {
             case Setting.Toggle toggle -> checkbox(g, control, y + 3, animate(toggle, toggle.on));
             case Setting.Slider slider -> {
                 int end = right - 44;
-                int filled = (int) ((end - control) * slider.fraction());
+                int filled = (int) ((end - control) * glide(slider, slider.fraction(), 26));
                 g.fill(control, y + 7, end, y + 9, 0xFF3C3C3C);
                 g.fill(control, y + 7, control + filled, y + 9, accent(1));
                 Draw.rounded(g, control + filled - 3, y + 5, 6, 6, 2, accent(1));
@@ -498,7 +585,7 @@ public final class ClickGui extends ScaledScreen {
             return;
         }
         if (!inside(mx, my, x, listTop(), W, visible())) return;
-        int ry = listTop() - scroll;
+        int ry = listTop() - (int) Math.round(glide);
         for (Row row : rows()) {
             if (inside(mx, my, x + 2, ry, W - 8, row.height)) {
                 clickRow(row, mx, x + 2, W - 8);
@@ -584,7 +671,7 @@ public final class ClickGui extends ScaledScreen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-        if (open != null) scroll -= (int) (vertical * 20);
+        if (open != null) scroll = Math.clamp(scroll - (int) Math.round(vertical * 24), 0, Math.max(0, total() - visible()));
         return true;
     }
 
