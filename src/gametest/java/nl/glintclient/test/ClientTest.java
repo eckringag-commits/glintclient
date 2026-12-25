@@ -102,6 +102,7 @@ public final class ClientTest implements FabricClientGameTest {
                 for (Module m : Modules.ALL) m.enabled = !m.category.equals("World") || m == Modules.WAYPOINTS;
             });
 
+            where(c, world, "before trails");
             c.getInput().holdKey(o -> o.keyUp);
             for (String trail : Trails.names()) {
                 c.runOnClient(mc -> Modules.trailStyle.set(trail));
@@ -111,6 +112,7 @@ public final class ClientTest implements FabricClientGameTest {
                 }
             }
             c.getInput().releaseKey(o -> o.keyUp);
+            where(c, world, "after trails");
 
             // Slow swing: hold attack on the ground, then click fast in the air.
             world.getServer().runCommand("gamemode survival @a");
@@ -122,6 +124,7 @@ public final class ClientTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:stick");
             c.waitTicks(10);
+            where(c, world, "modules off");
             c.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             int mining = swings(c, 90, false);
             c.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
@@ -148,6 +151,7 @@ public final class ClientTest implements FabricClientGameTest {
             c.runOnClient(mc -> check(mc.player.getMainHandItem().hasFoil(), "glint on all items"));
             c.runOnClient(mc -> Modules.glintEffect.set("None"));
 
+            where(c, world, "before esp");
             // Block ESP: blocks under the ground.
             c.runOnClient(mc -> {
                 mc.player.setXRot(25);
@@ -302,6 +306,14 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(5);
             System.out.println("[test] everything passed");
         }
+    }
+
+    private static void where(ClientGameTestContext c, TestSingleplayerContext world, String when) {
+        String client = c.computeOnClient(mc -> mc.player.position() + " health " + mc.player.getHealth() + " screen " + mc.screen
+                + " fly " + mc.player.getAbilities().flying + " noPhysics " + mc.player.noPhysics);
+        String server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().stream()
+                .map(p -> p.position() + " health " + p.getHealth() + " " + p.level().dimension().identifier()).toList().toString());
+        System.out.println("[test] " + when + ": client " + client + ", server " + server);
     }
 
     private static void sandbox(ClientGameTestContext c, TestSingleplayerContext world) {
