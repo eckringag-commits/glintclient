@@ -305,18 +305,25 @@ public final class ClientTest implements FabricClientGameTest {
                 for (Module m : Modules.ALL) m.enabled = false;
             });
             c.waitTicks(5);
-            System.out.println("[test] everything passed");
         }
+
+        // A world with structures: the answer has to match Minecraft's own command.
+        try (TestSingleplayerContext world = c.worldBuilder().adjustSettings(s -> s.setGenerateStructures(true)).create()) {
+            world.getClientWorld().waitForChunksDownload();
+            world.getServer().runCommand("execute in minecraft:the_nether run locate structure minecraft:fortress");
+            c.runOnClient(mc -> nl.glintclient.Fortress.locate());
+            c.waitFor(mc -> fortressHere() != null, 1200);
+            c.runOnClient(mc -> {
+                Waypoints.Waypoint w = fortressHere();
+                System.out.println("[test] located fortress at " + w.x + " " + w.z + " in " + w.dimension);
+                check(w.dimension.equals("minecraft:the_nether"), "dimension");
+            });
+        }
+        System.out.println("[test] everything passed");
     }
 
     private static void fortress(ClientGameTestContext c, TestSingleplayerContext world) {
         var server = world.getServer();
-        // Asked from the Overworld, so the answer has to be in Nether coordinates.
-        c.runOnClient(mc -> nl.glintclient.Fortress.locate());
-        c.waitTicks(100);
-        c.runOnClient(mc -> System.out.println("[test] located: " + Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress"))
-                .map(w -> w.dimension + " " + w.x + " " + w.z).toList()));
-
         // Bricks behind a wall must stay secret, bricks in sight must be found.
         server.runCommand("gamemode creative @a");
         server.runCommand("execute in minecraft:the_nether run forceload add 3000 3000 3063 3063");
@@ -346,6 +353,11 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:overworld") && mc.screen == null, 1200);
         server.runCommand("gamemode survival @a");
         c.waitTicks(20);
+    }
+
+    private static Waypoints.Waypoint fortressHere() {
+        String here = Waypoints.world();
+        return Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress") && w.world.equals(here)).findFirst().orElse(null);
     }
 
     private static long fortresses(ClientGameTestContext c) {
