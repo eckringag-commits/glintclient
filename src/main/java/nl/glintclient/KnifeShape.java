@@ -7,9 +7,13 @@ import java.util.List;
  * the middle of the handle at (0, 0, 0). Knows nothing about the game, so a knife can also be drawn as a picture.
  */
 final class KnifeShape {
-    static final List<String> STYLES = List.of("Karambit", "Butterfly", "Bayonet", "Hunter", "Kunai", "Dagger");
+    static final List<String> STYLES = List.of("Karambit", "Butterfly", "Bayonet", "Hunter", "Kunai", "Dagger",
+            "Flip Knife", "Gut Knife", "Falchion", "Bowie", "Stiletto", "Navaja", "Kukri", "Skeleton", "Tanto", "Push Dagger");
+    /** These fold open out of their handle. */
+    static final List<String> FOLDING = List.of("Flip Knife", "Falchion", "Stiletto", "Navaja");
     static final List<String> FINISHES = List.of("Rainbow Fade", "Steel", "Crimson", "Galaxy", "Gold", "Ice", "Toxic",
-            "Tiger", "Carbon", "Damascus", "Sakura", "Custom");
+            "Tiger", "Carbon", "Damascus", "Sakura", "Ruby", "Sapphire", "Emerald", "Marble", "Blued Steel",
+            "Case Hardened", "Custom");
     private static final double TAU = Math.PI * 2;
 
     /** Receives faces of four points with a color per point. */
@@ -41,6 +45,7 @@ final class KnifeShape {
         return switch (style) {
             case "Karambit" -> new double[] {-0.235, 0.012};
             case "Kunai" -> new double[] {-0.27, 0};
+            case "Skeleton" -> new double[] {-0.225, 0};
             case "Butterfly" -> new double[] {0.13, 0};
             default -> new double[] {0, 0};
         };
@@ -54,6 +59,16 @@ final class KnifeShape {
             case "Hunter" -> hunter();
             case "Kunai" -> kunai();
             case "Dagger" -> dagger();
+            case "Flip Knife" -> flip(first);
+            case "Gut Knife" -> gut();
+            case "Falchion" -> falchion(first);
+            case "Bowie" -> bowie();
+            case "Stiletto" -> stiletto(first);
+            case "Navaja" -> navaja(first);
+            case "Kukri" -> kukri();
+            case "Skeleton" -> skeleton();
+            case "Tanto" -> tanto();
+            case "Push Dagger" -> push();
             default -> karambit();
         }
     }
@@ -179,6 +194,213 @@ final class KnifeShape {
             tube(horn, 0.7, 0.95);
         }
         ring(-0.222, 0, 0.016, 0.014, 0.018);
+    }
+
+    /** Turns what is drawn next around the pin at the front of the handle. */
+    private void fold(double x, double y, double degrees) {
+        pivotX = x;
+        pivotY = y;
+        turn = Math.toRadians(degrees);
+    }
+
+    private void flip(double fold) {
+        fold(0.135, 0, -fold);
+        double[][] steel = new double[13][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 12.0;
+            // The back dips and then sweeps up to the point.
+            steel[i] = new double[] {0.135 + 0.42 * t, 0, 0, 0.034 - 0.030 * Math.sin(Math.PI * Math.min(1, t * 1.05)) * t + 0.022 * t * t * t,
+                    0.042 * (1 - Math.pow(t, 2.6)) - 0.026 * Math.pow(t, 4), 0.024 * (1 - 0.65 * t)};
+        }
+        blade(steel, 0.5, false);
+        fold(0, 0, 0);
+        handle(new double[][] {{-0.225, -0.010, 8, 0.022, 0.026, 0.044}, {-0.19, -0.006, 6, 0.032, 0.036, 0.054}, {-0.08, 0.002, 0, 0.033, 0.034, 0.056},
+                {0.03, 0, 0, 0.032, 0.038, 0.056}, {0.12, 0, 0, 0.036, 0.036, 0.054}, {0.158, 0, 0, 0.028, 0.030, 0.046}}, 0);
+        bolt(0.135, 0, 0.032);
+        bolt(-0.02, 0, 0.0325);
+        bolt(-0.17, -0.004, 0.032);
+    }
+
+    private void gut() {
+        double[][] steel = new double[17][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 16.0;
+            double tip = Math.clamp((t - 0.6) / 0.4, 0, 1);
+            // The hook: a bite out of the back, just before the point.
+            double bite = 0.030 * Math.exp(-Math.pow((t - 0.70) / 0.055, 2));
+            steel[i] = new double[] {0.15 + 0.43 * t, 0, 0, 0.046 - bite - 0.040 * Math.pow(tip, 2.2),
+                    0.046 * (1 - Math.pow(tip, 2.2)) - 0.004 * tip, 0.028 * (1 - 0.55 * tip)};
+        }
+        blade(steel, 0.52, false);
+        handle(new double[][] {{-0.225, -0.018, 12, 0.026, 0.032, 0.046}, {-0.18, -0.006, 8, 0.036, 0.042, 0.060}, {-0.09, 0.002, 0, 0.033, 0.032, 0.058},
+                {0.01, 0.002, 0, 0.034, 0.042, 0.060}, {0.09, 0.001, 0, 0.034, 0.034, 0.056}, {0.155, 0, 0, 0.040, 0.050, 0.050}}, 9);
+        bolt(0.11, 0, 0.030);
+        bolt(-0.175, -0.008, 0.033);
+    }
+
+    private void falchion(double fold) {
+        fold(0.13, 0, -fold);
+        double[][] steel = new double[14][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 13.0;
+            double tip = Math.clamp((t - 0.72) / 0.28, 0, 1);
+            steel[i] = new double[] {0.13 + 0.48 * t, 0.045 * t * t, 10 * t, 0.030 + 0.004 * t - 0.020 * tip,
+                    (0.034 + 0.030 * Math.sin(t * 2.3)) * Math.sqrt(Math.max(0, 1 - tip * tip)) - 0.012 * tip, 0.026 * (1 - 0.6 * t)};
+        }
+        blade(steel, 0.44, true);
+        fold(0, 0, 0);
+        handle(new double[][] {{-0.235, -0.030, 18, 0.024, 0.030, 0.042}, {-0.19, -0.014, 12, 0.034, 0.038, 0.054}, {-0.08, 0.002, 3, 0.031, 0.032, 0.054},
+                {0.04, 0.001, 0, 0.031, 0.036, 0.054}, {0.12, 0, 0, 0.036, 0.040, 0.054}, {0.155, 0, 0, 0.028, 0.030, 0.046}}, 14);
+        bolt(0.13, 0, 0.032);
+        bolt(-0.19, -0.014, 0.031);
+    }
+
+    private void bowie() {
+        double[][] steel = new double[17][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 16.0;
+            double clip = Math.clamp((t - 0.62) / 0.38, 0, 1);
+            double belly = Math.clamp((t - 0.7) / 0.3, 0, 1);
+            steel[i] = new double[] {0.16 + 0.55 * t, 0, 0, 0.052 - 0.075 * clip + 0.045 * clip * clip,
+                    0.060 * Math.sqrt(Math.max(0, 1 - belly * belly)) - 0.020 * belly, 0.034 * (1 - 0.6 * clip)};
+        }
+        blade(steel, 0.48, true);
+        handle(new double[][] {{-0.235, 0, 0, 0.034, 0.040, 0.054}, {-0.2, 0, 0, 0.040, 0.048, 0.064}, {-0.1, 0, 0, 0.034, 0.036, 0.060},
+                {0.0, 0, 0, 0.037, 0.042, 0.062}, {0.135, 0, 0, 0.032, 0.033, 0.054}}, 4);
+        // A guard in the shape of an S.
+        for (int side = -1; side <= 1; side += 2) {
+            double[][] arm = new double[6][];
+            for (int i = 0; i < arm.length; i++) {
+                double t = i / 5.0;
+                arm[i] = new double[] {0.145 + side * 0.030 * t * t, side * 0.105 * t, side * 90 - 32 * t, 0.012, 0.012, 0.050 * (1 - 0.35 * t)};
+            }
+            tube(arm, 0.65, 1.1);
+        }
+        plate(-0.255, -0.235, 0.038, 0.044, 0.060);
+    }
+
+    private void stiletto(double fold) {
+        fold(0.145, 0, -fold);
+        double[][] steel = new double[12][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 11.0;
+            double w = 0.027 * (1 - 0.35 * t) * Math.pow(1 - Math.pow(t, 6), 0.8) + 0.001;
+            steel[i] = new double[] {0.145 + 0.50 * t, 0, 0, w, w, 0.026 * (1 - 0.7 * t)};
+        }
+        doubleEdge(steel);
+        fold(0, 0, 0);
+        handle(new double[][] {{-0.275, 0, 0, 0.012, 0.012, 0.030}, {-0.245, 0, 0, 0.026, 0.026, 0.046}, {-0.12, 0, 0, 0.022, 0.022, 0.046},
+                {0.06, 0, 0, 0.025, 0.025, 0.048}, {0.12, 0, 0, 0.026, 0.026, 0.048}}, 0);
+        plate(0.112, 0.160, 0.029, 0.029, 0.052);
+        // Two small horns at the front.
+        for (int side = -1; side <= 1; side += 2) {
+            tube(new double[][] {{0.138, side * 0.024, side * 90, 0.010, 0.010, 0.030}, {0.142, side * 0.045, side * 80, 0.009, 0.009, 0.026},
+                    {0.150, side * 0.062, side * 62, 0.004, 0.004, 0.014}}, 0.7, 1.1);
+        }
+        plate(-0.262, -0.225, 0.028, 0.028, 0.050);
+        bolt(-0.06, 0, 0.027);
+        bolt(0.136, 0, 0.030);
+    }
+
+    private void navaja(double fold) {
+        fold(0.145, 0.004, -fold);
+        double[][] steel = new double[14][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 13.0;
+            double clip = Math.clamp((t - 0.45) / 0.55, 0, 1);
+            steel[i] = new double[] {0.145 + 0.44 * t, 0.004, 0, 0.030 - 0.034 * Math.sin(clip * 1.9) + 0.030 * clip * clip,
+                    0.034 + 0.016 * Math.sin(t * 2.6) - 0.052 * Math.pow(clip, 3), 0.024 * (1 - 0.6 * t)};
+        }
+        blade(steel, 0.5, false);
+        fold(0, 0, 0);
+        // The handle bends down and ends in a round knob.
+        double[][] grip = new double[9][];
+        for (int i = 0; i < grip.length; i++) {
+            double t = i / 8.0;
+            grip[i] = new double[] {0.16 - 0.42 * t, 0.004 + 0.018 * Math.sin(t * 2.4) - 0.085 * t * t * t, 14 * Math.pow(t, 2) * 2 - 5 * Math.sin(t * 3),
+                    0.031 - 0.012 * t, 0.033 - 0.013 * t, 0.052 - 0.012 * t};
+        }
+        java.util.Collections.reverse(java.util.Arrays.asList(grip));
+        handle(grip, 7);
+        ring(-0.268, -0.066, 0.010, 0.014, 0.018);
+        bolt(0.145, 0.004, 0.031);
+        bolt(0.02, 0.016, 0.029);
+        ring(0.115, 0.044, 0.014, 0.005, 0.007);
+    }
+
+    private void kukri() {
+        double[][] steel = new double[19][];
+        double x = 0.14;
+        double y = 0.0;
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 18.0;
+            // First straight on, then bent down, with the most weight at the front.
+            double bend = -30 * Math.clamp((t - 0.22) / 0.33, 0, 1);
+            double tip = Math.clamp((t - 0.74) / 0.26, 0, 1);
+            double wide = 0.030 + 0.034 * Math.pow(Math.sin(Math.PI * Math.clamp((t - 0.12) / 1.05, 0, 1)), 1.6);
+            steel[i] = new double[] {x, y, bend, (0.032 + 0.006 * Math.sin(t * 3)) * (1 - 0.9 * Math.pow(tip, 1.7)),
+                    wide * Math.sqrt(Math.max(0, 1 - tip * tip)) * 1.05, 0.034 * (1 - 0.6 * tip)};
+            x += Math.cos(Math.toRadians(bend)) * 0.0315;
+            y += Math.sin(Math.toRadians(bend)) * 0.0315;
+        }
+        blade(steel, 0.52, true);
+        handle(new double[][] {{-0.225, -0.014, 6, 0.040, 0.046, 0.058}, {-0.19, -0.008, 5, 0.040, 0.044, 0.062}, {-0.11, 0, 0, 0.029, 0.030, 0.052},
+                {-0.03, 0, 0, 0.036, 0.037, 0.060}, {0.05, 0, 0, 0.030, 0.030, 0.054}, {0.125, 0, 0, 0.033, 0.033, 0.052}}, 3);
+        plate(0.118, 0.146, 0.037, 0.038, 0.056);
+        bolt(-0.03, 0, 0.032);
+        bolt(-0.185, -0.006, 0.033);
+    }
+
+    private void skeleton() {
+        double[][] steel = new double[13][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 12.0;
+            double tip = Math.clamp((t - 0.55) / 0.45, 0, 1);
+            steel[i] = new double[] {0.10 + 0.42 * t, 0, 0, 0.040 - 0.036 * Math.pow(tip, 1.8), 0.044 * (1 - Math.pow(tip, 2.4)) - 0.002 * tip, 0.026 * (1 - 0.55 * tip)};
+        }
+        blade(steel, 0.5, false);
+        // Only the edges of the handle are there, with a big ring at the end.
+        for (int side = -1; side <= 1; side += 2) {
+            double[][] rail = new double[7][];
+            for (int i = 0; i < rail.length; i++) {
+                double t = i / 6.0;
+                rail[i] = new double[] {-0.185 + 0.30 * t, side * (0.030 + 0.007 * Math.cos(t * 9)), 0, 0.0095, 0.0095, 0.030};
+            }
+            tube(rail, 0.6, 1.05);
+        }
+        for (double at : new double[] {-0.115, -0.02}) {
+            tube(new double[][] {{at, -0.032, 90, 0.008, 0.008, 0.026}, {at + 0.018, 0.032, 90, 0.008, 0.008, 0.026}}, 0.6, 1.0);
+        }
+        plate(0.085, 0.112, 0.043, 0.047, 0.032);
+        ring(-0.225, 0, 0.045, 0.011, 0.015);
+    }
+
+    private void tanto() {
+        double[][] steel = new double[17][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 16.0;
+            double tip = Math.clamp((t - 0.80) / 0.20, 0, 1);
+            steel[i] = new double[] {0.155 + 0.50 * t, 0, 0, 0.031, 0.037 - 0.066 * tip, 0.028 * (1 - 0.35 * tip)};
+        }
+        blade(steel, 0.42, true);
+        handle(new double[][] {{-0.265, 0, 0, 0.029, 0.031, 0.048}, {-0.1, 0, 0, 0.027, 0.028, 0.048}, {0.13, 0, 0, 0.029, 0.031, 0.050}}, 15);
+        plate(0.130, 0.146, 0.052, 0.054, 0.084);
+        plate(0.146, 0.164, 0.035, 0.040, 0.040);
+        plate(-0.285, -0.262, 0.031, 0.033, 0.052);
+    }
+
+    private void push() {
+        double[][] steel = new double[12][];
+        for (int i = 0; i < steel.length; i++) {
+            double t = i / 11.0;
+            double w = 0.058 * Math.pow(1 - t, 0.72) + 0.001;
+            steel[i] = new double[] {0.13 + 0.32 * t, 0, 0, w, w, 0.036 * (1 - 0.7 * t)};
+        }
+        doubleEdge(steel);
+        // Goes between the fingers, with the grip across.
+        tube(new double[][] {{0.0, 0, 0, 0.020, 0.020, 0.034}, {0.08, 0, 0, 0.018, 0.018, 0.032}, {0.115, 0, 0, 0.030, 0.030, 0.036}, {0.14, 0, 0, 0.056, 0.056, 0.040}}, 0.6, 1.0);
+        handle(new double[][] {{0.012, -0.135, 90, 0.022, 0.026, 0.044}, {0.004, -0.115, 90, 0.030, 0.034, 0.056}, {0, -0.05, 90, 0.027, 0.030, 0.054},
+                {-0.002, 0, 90, 0.030, 0.034, 0.058}, {0, 0.05, 90, 0.027, 0.030, 0.054}, {0.004, 0.115, 90, 0.030, 0.034, 0.056}, {0.012, 0.135, 90, 0.022, 0.026, 0.044}}, 7);
     }
 
     // ---- Parts. A station is x, y, direction in degrees, width up, width down, thickness ----
@@ -386,10 +608,29 @@ final class KnifeShape {
             case "Carbon" -> ((int) Math.floor(t * 26) + (int) Math.floor(v * 5)) % 2 == 0 ? 0x2C2F38 : 0x4C515E;
             case "Damascus" -> lerp(0x5A6070, 0xE4EAF4, Math.pow(0.5 + 0.5 * Math.sin(t * 30 + Math.sin(t * 11 + v * 6) * 3 + v * 9), 0.8));
             case "Sakura" -> lerp(0xFF7EB6, 0xFFF0F6, 0.5 + 0.5 * Math.sin(t * 8 + Math.sin(v * 5 + t * 6) * 2));
+            case "Ruby" -> gemstone(t, v, 0x4A0014, 0xE0103C, 0xFF7088);
+            case "Sapphire" -> gemstone(t, v, 0x020A4C, 0x1050F0, 0x70C8FF);
+            case "Emerald" -> gemstone(t, v, 0x00321C, 0x0CB860, 0x80FFB8);
+            case "Marble" -> {
+                double swirl = Math.sin(t * 13 + 3 * Math.sin(v * 5 + t * 8)) + Math.sin(t * 5 - v * 7);
+                yield swirl > 0.75 ? 0xE82838 : swirl > 0 ? 0xFFC830 : swirl > -0.6 ? 0x2858F0 : 0x1A2F98;
+            }
+            case "Blued Steel" -> lerp(0x101C48, 0x4868C8, Math.pow(0.5 + 0.5 * Math.sin(t * 6 + v * 4 + Math.sin(t * 17) * 0.8), 1.3));
+            case "Case Hardened" -> {
+                double spot = Math.sin(t * 11 + 2.2 * Math.sin(v * 7 + t * 5)) + 0.8 * Math.sin(t * 23 - v * 9);
+                yield Colors.palette(new int[] {0x8A6A3C, 0xD0A850, 0x7A5AA0, 0x2C62C8, 0x58A8E8}, Math.clamp(0.5 + spot * 0.27, 0, 1));
+            }
             case "Custom" -> lerp(hueA, hueB, t);
             // From warm to cool, like steel that has been heated.
             default -> Colors.palette(new int[] {0xFFD23A, 0xFF4A6A, 0xB43CFF, 0x3C6CFF, 0x30E0D0, 0xFFD23A}, 0.04 + t * 0.68 + v * 0.06);
         };
+    }
+
+    /** Deep color with bright veins, like looking into a stone. */
+    private int gemstone(double t, double v, int deep, int main, int light) {
+        double a = 0.5 + 0.5 * Math.sin(t * 9 + 2.4 * Math.sin(v * 5 + t * 6 + time * 0.25));
+        double vein = Math.pow(0.5 + 0.5 * Math.sin(t * 19 - v * 11 + 2 * Math.sin(t * 7)), 7);
+        return lerp(lerp(deep, main, a), light, vein * 0.7);
     }
 
     private static int lerp(int a, int b, double t) {

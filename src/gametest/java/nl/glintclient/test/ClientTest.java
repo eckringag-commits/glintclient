@@ -689,12 +689,12 @@ public final class ClientTest implements FabricClientGameTest {
             int n = i;
             c.runOnClient(mc -> {
                 Modules.knifeStyle.set(Modules.knifeStyle.options().get(n));
-                Modules.knifeFinish.set(Modules.knifeFinish.options().get(n * 5 % 11));
+                Modules.knifeFinish.set(Modules.knifeFinish.options().get(n * 5 % 17));
             });
             c.waitTicks(20);
             c.takeScreenshot("knife-" + n);
         }
-        for (String style : new String[] {"Karambit", "Butterfly"}) {
+        for (String style : new String[] {"Karambit", "Butterfly", "Falchion"}) {
             c.runOnClient(mc -> {
                 Modules.knifeStyle.set(style);
                 Modules.knifeFinish.set("Rainbow Fade");

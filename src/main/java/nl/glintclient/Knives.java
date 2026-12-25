@@ -70,7 +70,7 @@ public final class Knives {
         double show = Modules.knifeTricks.on ? Math.clamp((now() - inspected) / INSPECT, 0, 1) : 1;
         double rest = Math.pow(1 - take, 3);
         // High enough to see the whole knife turn around.
-        boolean ring = style.equals("Karambit") || style.equals("Kunai");
+        boolean ring = style.equals("Karambit") || style.equals("Kunai") || style.equals("Skeleton");
         double lift = (ring ? 0.30 : 0.14) * smooth(0, 0.12, take) * (1 - smooth(0.45, 1, take))
                 + (show < 1 ? (ring ? 0.24 : 0.06) * smooth(0.45, 0.56, show) * (1 - smooth(0.78, 0.9, show)) : 0);
         double in = smooth(0, 0.16, show) * (1 - smooth(0.82, 1, show));
@@ -89,11 +89,16 @@ public final class Knives {
         double first = 0;
         double second = 0;
         switch (style) {
-            case "Karambit", "Kunai" -> spin = -720 * rest - (show < 1 ? 720 * smooth(0.55, 0.8, show) : 0);
+            case "Karambit", "Kunai", "Skeleton" -> spin = -720 * rest - (show < 1 ? 720 * smooth(0.55, 0.8, show) : 0);
             case "Butterfly" -> {
                 first = 540 * rest + (show < 1 ? 720 * smooth(0.2, 0.8, show) : 0);
                 second = 180 * smooth(0.25, 1, 1 - take) + (show < 1 ? 360 * smooth(0.35, 0.65, show) : 0);
                 spin = -200 * rest;
+            }
+            // Snaps open out of the handle, and with the long trick also shut and open again.
+            case "Flip Knife", "Falchion", "Stiletto", "Navaja" -> {
+                first = 178 * (1 - smooth(0.28, 0.55, take)) + (show < 1 ? 178 * smooth(0.52, 0.6, show) * (1 - smooth(0.68, 0.74, show)) : 0);
+                spin = -120 * rest;
             }
             default -> spin = -360 * rest;
         }
@@ -163,8 +168,9 @@ public final class Knives {
     /** The turning knife next to the settings. */
     static void picture(GuiGraphics g, int x, int y, int size, String style, String finish) {
         double time = Colors.time();
-        KnifePicture made = new KnifePicture(PIXELS, 1.12, 34 * Math.sin(time * 0.9), 14 + 10 * Math.sin(time * 0.6), 32, -0.18, 0);
+        KnifePicture made = new KnifePicture(PIXELS, 0.94, 34 * Math.sin(time * 0.9), 14 + 10 * Math.sin(time * 0.6), 32, -0.18, 0);
         double flip = style.equals("Butterfly") ? 180 * smooth(0.6, 0.95, Math.sin(time * 1.1)) : 0;
+        if (KnifeShape.FOLDING.contains(style)) flip = 178 * smooth(0.7, 0.98, Math.sin(time * 1.1));
         shape(made, finish, time).draw(style, flip, flip);
         if (picture == null) {
             picture = new DynamicTexture(() -> "glintclient_knife_picture", new NativeImage(PIXELS, PIXELS, false));
