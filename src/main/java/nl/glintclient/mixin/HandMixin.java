@@ -2,6 +2,7 @@ package nl.glintclient.mixin;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
+import nl.glintclient.Knives;
 import nl.glintclient.Modules;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,6 +14,6 @@ public abstract class HandMixin {
     @Redirect(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;getItemSwapScale(F)F"))
     private float glintclient$keepHandUp(LocalPlayer player, float partial) {
-        return Modules.SLOW_SWING.enabled ? 1 : player.getItemSwapScale(partial);
+        return Modules.SLOW_SWING.enabled || Knives.replaces(player.getMainHandItem()) ? 1 : player.getItemSwapScale(partial);
     }
 }

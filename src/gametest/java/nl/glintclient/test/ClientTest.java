@@ -712,8 +712,10 @@ public final class ClientTest implements FabricClientGameTest {
             c.takeScreenshot("knife-draw" + i);
         }
         c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        c.waitTicks(3);
-        c.takeScreenshot("knife-swing");
+        for (int i = 0; i < 4; i++) {
+            c.waitTick();
+            c.takeScreenshot("knife-swing" + i);
+        }
 
         // A skin with hair, a collar and stripes in the second layer.
         c.runOnClient(mc -> {
@@ -749,10 +751,12 @@ public final class ClientTest implements FabricClientGameTest {
         c.takeScreenshot("skin-back");
         c.runOnClient(mc -> {
             mc.player.yBodyRot = mc.player.yBodyRotO = -50;
-            mc.player.setPose(net.minecraft.world.entity.Pose.STANDING);
         });
         c.waitTick();
         c.takeScreenshot("skin-side");
+        c.runOnClient(mc -> mc.player.yBodyRot = mc.player.yBodyRotO = 50);
+        c.waitTick();
+        c.takeScreenshot("skin-side2");
         server.runCommand("item replace entity @a armor.head with minecraft:diamond_helmet");
         c.waitTicks(4);
         c.takeScreenshot("skin-helmet");
