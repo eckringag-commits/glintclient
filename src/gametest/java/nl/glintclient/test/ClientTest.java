@@ -413,6 +413,14 @@ public final class ClientTest implements FabricClientGameTest {
         });
         c.waitTicks(20);
         c.takeScreenshot("xray-off");
+        server.runCommand("time set midnight");
+        c.waitTicks(20);
+        c.takeScreenshot("night");
+        c.runOnClient(mc -> Modules.FULLBRIGHT.enabled = true);
+        c.waitTicks(10);
+        c.takeScreenshot("night-fullbright");
+        c.runOnClient(mc -> Modules.FULLBRIGHT.enabled = false);
+        server.runCommand("time set noon");
     }
 
     /** A made-up tone and one of Minecraft's own ogg files, through the real voice chat mod. */

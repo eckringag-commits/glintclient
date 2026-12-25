@@ -15,6 +15,12 @@ public abstract class BlockStateMixin {
     @Shadow
     public abstract Block getBlock();
 
+    /** Hidden blocks must not throw a shadow on the ores. */
+    @Inject(method = "getShadeBrightness", at = @At("HEAD"), cancellable = true)
+    private void glintclient$noShade(CallbackInfoReturnable<Float> cir) {
+        if (Sandbox.xray()) cir.setReturnValue(1f);
+    }
+
     @Inject(method = "getRenderShape", at = @At("HEAD"), cancellable = true)
     private void glintclient$xray(CallbackInfoReturnable<RenderShape> cir) {
         if (Sandbox.xray() && !Sandbox.xrayShows(getBlock())) cir.setReturnValue(RenderShape.INVISIBLE);
