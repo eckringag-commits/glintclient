@@ -36,7 +36,7 @@ public final class Lyrics {
 
     private static final Pattern STAMP = Pattern.compile("\\[(\\d+):(\\d+(?:[.:]\\d+)?)]");
     private static final double DISTANCE = 48;
-    private static final double NEAR = 1.6;
+    private static final double NEAR = 5;
     private static final Map<String, List<Line>> KNOWN = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, List<Line>> eldest) {
@@ -52,6 +52,12 @@ public final class Lyrics {
     private static double yaw = Double.NaN;
     /** How far up you look, for the text in front of you. */
     private static double pitch;
+    private static double yawSpeed;
+    private static double pitchSpeed;
+    private static boolean moving;
+    private static double placeSpeed;
+    /** Runs on by itself, because the player only tells its time now and then and not very exactly. */
+    private static double clock = -1;
     private static double shown;
     private static long lastFrame;
     private static int drawnWords;
@@ -65,6 +71,7 @@ public final class Lyrics {
         String key = song.title() + "\n" + song.artist();
         if (key.equals(wanted)) return;
         wanted = key;
+        clock = -1;
         place = -1;
         List<Line> known = KNOWN.get(key);
         lines = known == null ? List.of() : known;
@@ -171,6 +178,7 @@ public final class Lyrics {
         wanted = song.title() + "\n" + song.artist();
         KNOWN.put(wanted, own);
         lines = own;
+        clock = -1;
         place = -1;
         yaw = Double.NaN;
     }
@@ -196,39 +204,57 @@ public final class Lyrics {
         shown += ((on ? song.playing() ? 1 : 0.4 : 0) - shown) * Math.min(1, seconds * 4);
         if (!on || shown < 0.02) return;
 
-        double at = song.now() - Modules.lyricsDelay.get();
+        double real = song.now();
+        double wrong = real - clock;
+        if (clock < 0 || Math.abs(wrong) > 1.2) clock = real;
+        else clock += (song.playing() ? seconds : 0) + wrong * Math.min(1, seconds * 1.5);
+        double at = clock - Modules.lyricsDelay.get();
         int index = -1;
         while (index + 1 < now.size() && now.get(index + 1).at <= at) index++;
-        if (Math.abs(index - place) > 4) place = index;
-        place += (index - place) * Math.min(1, seconds * 7);
-
-        // The text stays where it is until you look away, and then it glides along.
+        // Everything below moves like a soft spring: it starts slowly and ends slowly.
+        if (Math.abs(index - place) > 4) {
+            place = index;
+            placeSpeed = 0;
+        }
         if (Double.isNaN(yaw)) {
             yaw = viewYaw;
             pitch = viewPitch;
+            yawSpeed = 0;
+            pitchSpeed = 0;
         }
         double turn = net.minecraft.util.Mth.wrapDegrees(viewYaw - yaw);
-        double slack = Modules.lyricsFollow.on ? 32 : 1000;
-        if (near()) {
-            // Always with you, and just a little behind when you turn fast.
-            double follow = 1 - Math.exp(-seconds * 16);
-            yaw += turn * follow;
-            pitch += (viewPitch - pitch) * follow;
-        } else if (Math.abs(turn) > slack) yaw += (turn - Math.signum(turn) * slack) * Math.min(1, seconds * 5);
+        double tilt = viewPitch - pitch;
+        boolean near = near();
+        // The text hangs still until you look away from it, and then it glides back in front of you.
+        double slack = near ? 9 : Modules.lyricsFollow.on ? 32 : 1000;
+        if (Math.abs(turn) > slack || near && Math.abs(tilt) > 7) moving = true;
+        else if (Math.abs(turn) < 0.4 && (!near || Math.abs(tilt) < 0.4)) moving = false;
+        double strong = near ? 6.5 : 3.5;
+        int steps = Math.max(1, (int) Math.ceil(seconds / 0.01));
+        double dt = seconds / steps;
+        for (int i = 0; i < steps; i++) {
+            placeSpeed += (90 * (index - place) - 19 * placeSpeed) * dt;
+            place += placeSpeed * dt;
+            yawSpeed += ((moving ? strong * strong * turn : 0) - 2 * strong * yawSpeed) * dt;
+            yaw += yawSpeed * dt;
+            turn -= yawSpeed * dt;
+            pitchSpeed += ((moving && near ? strong * strong * tilt : 0) - 2 * strong * pitchSpeed) * dt;
+            pitch += pitchSpeed * dt;
+            tilt -= pitchSpeed * dt;
+        }
 
         if (buffer == null) buffer = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
         Font font = Minecraft.getInstance().font;
-        for (int i = Math.max(0, index - 1); i <= Math.min(now.size() - 1, index + (Modules.lyricsNext.on ? near() ? 1 : 2 : 0)); i++) {
+        for (int i = Math.max(0, index - 1); i <= Math.min(now.size() - 1, index + (Modules.lyricsNext.on ? 2 : 0)); i++) {
             double away = i - place;
-            double strength = i == index ? 1 : i < index ? 0.45 - 0.45 * Math.min(1, -away) : 0.42 - 0.16 * (i - index);
-            // The line that has just begun grows out of the one below.
-            double near = Math.clamp(1 - Math.abs(away), 0, 1);
-            strength = Math.clamp(strength * (i == index ? 0.45 + 0.55 * near : 1), 0, 1) * shown;
-            if (strength < 0.04) continue;
+            double near1 = smooth(1 - Math.abs(away));
+            // Only depends on the place, so nothing jumps when the next line begins.
+            double strength = (away < 0 ? near1 : near1 + (1 - near1) * 0.42 * Math.clamp((near ? 1.9 : 2.9) - away, 0, 1)) * shown;
+            if (strength < 0.03) continue;
             double end = i + 1 < now.size() ? now.get(i + 1).at : now.get(i).at + 5;
             double part = i < index ? 1 : i > index ? 0 : Math.clamp((at - now.get(i).at) / Math.clamp((end - now.get(i).at) * 0.85, 0.4, 6), 0, 1);
             String text = now.get(i).text.isEmpty() ? "\u266a \u266a \u266a" : now.get(i).text;
-            line(stack, font, text, away, 0.62 + 0.38 * near, strength, part);
+            line(stack, font, text, away, 0.62 + 0.38 * near1, strength, part);
         }
         buffer.endBatch();
     }
@@ -236,7 +262,7 @@ public final class Lyrics {
     private static void line(PoseStack stack, Font font, String text, double away, double big, double strength, double part) {
         boolean near = near();
         double up = near ? Modules.lyricsNear.get() - Lyrics.pitch : Modules.lyricsHeight.get();
-        double pitch = Math.toRadians(up - away * (near ? 7 : 7.4) * Modules.lyricsSize.get());
+        double pitch = Math.toRadians(up - away * (near ? 5.8 : 7.4) * Modules.lyricsSize.get());
         double distance = near ? NEAR : DISTANCE;
         double a = Math.toRadians(yaw);
         double fx = -Math.sin(a) * Math.cos(pitch);
@@ -250,31 +276,51 @@ public final class Lyrics {
         double uz = rx * fy;
         int width = font.width(text);
         // As big as before when it is close: the size goes with the distance. Long lines get smaller, so they fit.
-        double s = (near ? 0.60 * NEAR / DISTANCE * Math.min(1, 125.0 / width) : 0.52 * Math.min(1, 190.0 / width)) * Modules.lyricsSize.get() * big;
+        double s = (near ? 0.47 * NEAR / DISTANCE * Math.min(1, 150.0 / width) : 0.52 * Math.min(1, 190.0 / width)) * Modules.lyricsSize.get() * big;
         Matrix4f place = new Matrix4f(stack.last().pose()).mul(new Matrix4f(
                 new Vector4f((float) (rx * s), 0, (float) (rz * s), 0),
                 new Vector4f((float) (-ux * s), (float) (-uy * s), (float) (-uz * s), 0),
                 new Vector4f((float) (-fx * s), (float) (-fy * s), (float) (-fz * s), 0),
                 new Vector4f((float) (fx * distance), (float) (fy * distance), (float) (fz * distance), 1)));
         double time = Colors.time();
-        String[] words = text.split("(?<= )");
-        int letters = 0;
-        for (String word : words) {
-            float x = font.width(text.substring(0, letters)) - width / 2f;
-            double from = letters / (double) text.length();
-            double to = (letters + word.length()) / (double) text.length();
-            double sung = Math.clamp((part - from) / (to - from), 0, 1);
-            letters += word.length();
-            String style = Modules.lyricsMove.get();
-            double rise = style.equals("Wave") ? Math.sin(time * 2.6 - from * 7) * 1.8 : style.equals("Karaoke") ? -1.6 * Math.sin(sung * Math.PI) : 0;
-            double light = style.equals("Calm") ? 1 : sung;
-            int rgb = Colors.lerp(0xFFFFFF, color(from, time), light);
-            double alpha = strength * (style.equals("Calm") ? 1 : 0.55 + 0.45 * sung);
-            int ink = Colors.alpha(rgb, alpha);
-            int edge = Colors.alpha(Colors.lerp(0x08060E, rgb, 0.12), alpha * 0.9);
-            font.drawInBatch8xOutline(Component.literal(word).getVisualOrderText(), x, (float) (-4 + rise), ink, edge, place, buffer, Wings.FULL);
-            drawnWords++;
+        // Letter by letter, so the color flows; Arabic and Hebrew letters belong together, so there word by word.
+        boolean joined = text.chars().anyMatch(c -> c >= 0x590 && c <= 0x8FF);
+        String[] pieces = joined ? text.split("(?<= )") : text.codePoints().mapToObj(Character::toString).toArray(String[]::new);
+        String style = Modules.lyricsMove.get();
+        boolean calm = style.equals("Calm");
+        boolean through = Modules.lyricsThrough.on;
+        float x = -width / 2f;
+        for (String piece : pieces) {
+            float wide = font.width(piece);
+            double from = (x + width / 2.0) / width;
+            // The light goes over about five letters at once.
+            double sung = calm ? 1 : smooth((part * 1.16 - from) / 0.16);
+            double rise = style.equals("Wave") ? Math.sin(time * 2.6 - from * 7) * 1.8 : style.equals("Karaoke") ? -1.7 * Math.sin(sung * Math.PI) : 0;
+            int rgb = Colors.lerp(0xFFFFFF, color(from, time), sung);
+            double alpha = strength * (0.6 + 0.4 * sung);
+            var letter = Component.literal(piece).getVisualOrderText();
+            float y = (float) (-4 + rise);
+            // Once through everything, and once with depth so clouds stay behind it. Together they are as strong as one.
+            double each = through ? 1 - Math.sqrt(1 - Math.min(alpha, 0.999)) : alpha;
+            int dark = Colors.lerp(0x08060E, rgb, 0.12);
+            if (through && !piece.isBlank()) {
+                int soft = Colors.alpha(dark, each * 0.45);
+                for (int k = 0; k < 9; k++) {
+                    if (k != 4) font.drawInBatch(letter, x + k % 3 - 1, y + k / 3 - 1, soft, false, place, buffer, Font.DisplayMode.SEE_THROUGH, 0, Wings.FULL);
+                }
+                font.drawInBatch(letter, x, y, Colors.alpha(rgb, each), false, place, buffer, Font.DisplayMode.SEE_THROUGH, 0, Wings.FULL);
+            }
+            if (!piece.isBlank()) {
+                font.drawInBatch8xOutline(letter, x, y, Colors.alpha(rgb, each), Colors.alpha(dark, each * 0.9), place, buffer, Wings.FULL);
+                drawnWords++;
+            }
+            x += wide;
         }
+    }
+
+    private static double smooth(double t) {
+        t = Math.clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     private static int color(double t, double time) {

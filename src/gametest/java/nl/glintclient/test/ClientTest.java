@@ -860,6 +860,25 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(25);
             c.takeScreenshot("lyrics-near" + i);
         }
+        // A wall and a cow right before your nose do not hide it.
+        c.runOnClient(mc -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+            nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, 12, 60, System.nanoTime());
+        });
+        server.runCommand("execute at @p run fill ~ ~ ~2 ~4 ~4 ~2 minecraft:stone_bricks");
+        server.runCommand("execute at @p run summon minecraft:cow ~-1.5 ~ ~2.5 {NoAI:1b}");
+        c.waitTicks(30);
+        c.takeScreenshot("lyrics-wall");
+        // The lines slide over each other.
+        for (int i = 0; i < 3; i++) {
+            double start = 16.96 + i * 0.12;
+            c.runOnClient(mc -> nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, start, 60, System.nanoTime()));
+            c.waitTicks(i == 0 ? 1 : 2);
+            c.takeScreenshot("lyrics-change" + i);
+        }
+        server.runCommand("execute at @p run fill ~ ~ ~2 ~4 ~4 ~2 minecraft:air");
+        server.runCommand("kill @e[type=cow]");
         c.runOnClient(mc -> {
             Modules.lyricsPlace.set("In the sky");
             mc.player.setYRot(0);
