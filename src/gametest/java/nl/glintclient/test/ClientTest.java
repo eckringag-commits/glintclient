@@ -894,11 +894,30 @@ public final class ClientTest implements FabricClientGameTest {
             c.takeScreenshot("lyrics-" + style);
         }
         check(c.computeOnClient(mc -> nl.glintclient.Lyrics.drawnWords()) > 5, "lyrics are not drawn");
-        try {
-            System.out.println("[test] lyrics service: " + nl.glintclient.Lyrics.search("Never Gonna Give You Up (Official Video)", "Rick Astley", 213).size() + " lines");
-        } catch (java.io.IOException | InterruptedException e) {
-            System.out.println("[test] lyrics service: " + e);
+        c.runOnClient(mc -> {
+            Modules.lyricsPlace.set("On the screen");
+            nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, 12, 60, System.nanoTime());
+        });
+        c.waitTicks(15);
+        c.takeScreenshot("lyrics-screen");
+        // Songs as Spotify, YouTube and others name them; only counts the lines.
+        Object[][] songs = {{"Never Gonna Give You Up (Official Video)", "Rick Astley", 213.0}, {"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)", "Rick Astley", 213.0},
+                {"Blinding Lights", "The Weeknd", 200.0}, {"The Weeknd - Blinding Lights (Official Video)", "TheWeekndVEVO", 262.0}, {"Colors", "FLOW", 220.0},
+                {"Europapa", "Joost", 160.0}, {"Bohemian Rhapsody - Remastered 2011", "Queen", 354.0}, {"qzxv nothing like this", "nobody at all", 100.0}};
+        for (Object[] song : songs) {
+            try {
+                System.out.println("[test] lyrics of " + song[0] + ": " + nl.glintclient.Lyrics.search((String) song[0], (String) song[1], (Double) song[2]).size() + " lines");
+            } catch (java.io.IOException | InterruptedException e) {
+                System.out.println("[test] lyrics of " + song[0] + ": " + e);
+            }
         }
+        // It says so when there is nothing to show.
+        c.runOnClient(mc -> nl.glintclient.Spotify.BRIDGE.song = null);
+        c.waitTicks(12);
+        System.out.println("[test] without music: " + c.computeOnClient(mc -> nl.glintclient.Lyrics.status()));
+        c.takeScreenshot("lyrics-nothing");
+        c.runOnClient(mc -> nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, 12, 60, System.nanoTime()));
+        c.waitTicks(3);
 
         // Notifications.
         c.runOnClient(mc -> {

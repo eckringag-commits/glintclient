@@ -278,7 +278,7 @@ public final class Modules {
             "Shows the song you play in the Spotify app or in your browser. Windows and Mac.",
             spotifyStyle, spotifySource, spotifyPlace, spotifyHide, spotifyPause, spotifyNext, spotifyPrevious);
 
-    public static final Choice lyricsPlace = new Choice("Place", "In front of you", "In the sky");
+    public static final Choice lyricsPlace = new Choice("Place", "In front of you", "In the sky", "On the screen");
     public static final Slider lyricsNear = new Slider("Height in front", -25, 28, 1, 13, "\u00b0");
     public static final Choice lyricsColor = new Choice("Color", "Album cover", "White", "Gold", "Rainbow", "Menu color");
     public static final Choice lyricsMove = new Choice("Style", "Karaoke", "Wave", "Calm");

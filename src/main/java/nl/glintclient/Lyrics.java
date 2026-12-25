@@ -62,33 +62,69 @@ public final class Lyrics {
     private static long lastFrame;
     private static int drawnWords;
 
+    private static String status = "";
+    private static long statusSince;
+    private static int tries;
+    private static long again;
+
+    private static void say(String text) {
+        if (text.equals(status)) return;
+        status = text;
+        statusSince = System.nanoTime();
+    }
+
+    public static String status() {
+        return status;
+    }
+
     public static void tick() {
-        MediaBridge.Song song = Modules.LYRICS.enabled ? Spotify.BRIDGE.song : null;
+        if (!Modules.LYRICS.enabled) {
+            wanted = "";
+            say("");
+            return;
+        }
+        MediaBridge.Song song = Spotify.BRIDGE.song;
         if (song == null) {
-            if (!Modules.LYRICS.enabled) wanted = "";
+            String error = Spotify.BRIDGE.error;
+            say(error != null ? error : "Play a song to see its words");
             return;
         }
         String key = song.title() + "\n" + song.artist();
-        if (key.equals(wanted)) return;
-        wanted = key;
-        clock = -1;
-        place = -1;
-        List<Line> known = KNOWN.get(key);
-        lines = known == null ? List.of() : known;
-        if (known != null) return;
+        if (key.equals(wanted)) {
+            if (again == 0 || System.nanoTime() < again) return;
+        } else {
+            wanted = key;
+            tries = 0;
+            clock = -1;
+            place = -1;
+            List<Line> known = KNOWN.get(key);
+            lines = known == null ? List.of() : known;
+            if (known != null) {
+                say(known.isEmpty() ? "No words found for " + song.title() : "");
+                return;
+            }
+        }
+        again = 0;
+        say("Searching the words of " + song.title());
         Thread.startVirtualThread(() -> {
-            List<Line> found;
+            List<Line> found = null;
             try {
                 found = search(song.title(), song.artist(), song.duration());
             } catch (IOException | InterruptedException | RuntimeException e) {
                 Config.warn("lyrics", e);
-                return;
             }
+            List<Line> result = found;
             Minecraft.getInstance().execute(() -> {
-                KNOWN.put(key, found);
+                if (result != null) KNOWN.put(key, result);
                 if (!key.equals(wanted)) return;
-                lines = found;
-                if (found.isEmpty()) Notices.add("SkyLyrics", "No timed lyrics for this song", Notices.INFO);
+                if (result == null) {
+                    boolean more = ++tries < 4;
+                    if (more) again = System.nanoTime() + 8_000_000_000L * tries;
+                    say(more ? "lrclib.net does not answer, trying again" : "lrclib.net does not answer");
+                    return;
+                }
+                lines = result;
+                say(result.isEmpty() ? "No words found for " + song.title() : "");
             });
         });
     }
@@ -121,15 +157,54 @@ public final class Lyrics {
                 if (!found.isEmpty()) return found;
             }
         }
-        JsonElement all = get("search?track_name=" + code(name) + (first.isEmpty() ? "" : "&artist_name=" + code(first)));
-        if (all == null) return List.of();
-        JsonArray songs = all.getAsJsonArray();
-        List<JsonObject> usable = new ArrayList<>();
-        for (JsonElement e : songs) {
-            JsonObject o = e.getAsJsonObject();
-            if (o.has("syncedLyrics") && !o.get("syncedLyrics").isJsonNull() && off(o, duration) < 8) usable.add(o);
+        // From exact to loose: other spellings, and only the title.
+        List<String> asks = new ArrayList<>();
+        if (!first.isEmpty()) asks.add("track_name=" + code(name) + "&artist_name=" + code(first));
+        asks.add("q=" + code((name + " " + first).trim()));
+        if (!title.equals(name)) asks.add("q=" + code(clean(title)));
+        JsonObject plain = null;
+        for (String ask : asks) {
+            JsonElement all = get("search?" + ask);
+            if (all == null || !all.isJsonArray()) continue;
+            JsonObject best = null;
+            for (JsonElement e : all.getAsJsonArray()) {
+                JsonObject o = e.getAsJsonObject();
+                if (!same(text(o, "trackName"), name) || !first.isEmpty() && !same(text(o, "artistName"), first)) continue;
+                // A video can be longer than the song.
+                if (!text(o, "syncedLyrics").isEmpty() && off(o, duration) < 30 && (best == null || off(o, duration) < off(best, duration))) best = o;
+                if (plain == null && !text(o, "plainLyrics").isEmpty() && off(o, duration) < 30) plain = o;
+            }
+            if (best != null) return read(best);
         }
-        return usable.stream().min(Comparator.comparingDouble(o -> off(o, duration))).map(Lyrics::read).orElse(List.of());
+        return plain == null || duration <= 0 ? List.of() : guess(text(plain, "plainLyrics"), duration);
+    }
+
+    private static String text(JsonObject o, String name) {
+        return o.has(name) && !o.get(name).isJsonNull() ? o.get(name).getAsString() : "";
+    }
+
+    /** Whether one name is in the other, without accents and signs. */
+    static boolean same(String a, String b) {
+        String x = plain(a);
+        String y = plain(b);
+        return x.isEmpty() || y.isEmpty() || x.contains(y) || y.contains(x);
+    }
+
+    private static String plain(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+    }
+
+    /** When nobody has written down the times: spread over the song, longer lines take longer. */
+    static List<Line> guess(String text, double duration) {
+        List<String> rows = text.lines().map(String::trim).filter(r -> !r.isEmpty()).toList();
+        double total = rows.stream().mapToDouble(r -> 12 + r.length()).sum();
+        List<Line> all = new ArrayList<>();
+        double at = duration * 0.07;
+        for (String row : rows) {
+            all.add(new Line(at, row));
+            at += duration * 0.86 * (12 + row.length()) / total;
+        }
+        return all;
     }
 
     private static double off(JsonObject o, double duration) {
@@ -194,6 +269,25 @@ public final class Lyrics {
     }
 
     static void render(PoseStack stack, float viewYaw, float viewPitch) {
+        if (!Modules.lyricsPlace.is("On the screen")) draw(stack, null, viewYaw, viewPitch);
+    }
+
+    /** On the screen itself, which also works with every shader, and a line that tells what is wrong. */
+    static void render(net.minecraft.client.gui.GuiGraphics g, Font font) {
+        if (Modules.LYRICS.enabled && Modules.lyricsPlace.is("On the screen")) draw(null, g, 0, 0);
+        double age = (System.nanoTime() - statusSince) / 1e9;
+        double light = Math.clamp(Math.min(age * 4, 9 - age), 0, 1);
+        if (!Modules.LYRICS.enabled || status.isEmpty() || light < 0.05) return;
+        String text = "SkyLyrics: " + status;
+        while (font.width(text) > g.guiWidth() - 20) text = text.substring(0, text.length() - 2);
+        int w = font.width(text) + 14;
+        int x = (g.guiWidth() - w) / 2;
+        int y = g.guiHeight() / 4;
+        Draw.rounded(g, x, y, w, 17, 5, Colors.alpha(0x16161C, 0.85 * light));
+        g.drawString(font, text, x + 7, y + 5, Colors.alpha(0xFFFFFF, light), false);
+    }
+
+    private static void draw(PoseStack stack, net.minecraft.client.gui.GuiGraphics g, float viewYaw, float viewPitch) {
         long time = System.nanoTime();
         double seconds = Math.min((time - lastFrame) / 1e9, 0.1);
         lastFrame = time;
@@ -254,9 +348,39 @@ public final class Lyrics {
             double end = i + 1 < now.size() ? now.get(i + 1).at : now.get(i).at + 5;
             double part = i < index ? 1 : i > index ? 0 : Math.clamp((at - now.get(i).at) / Math.clamp((end - now.get(i).at) * 0.85, 0.4, 6), 0, 1);
             String text = now.get(i).text.isEmpty() ? "\u266a \u266a \u266a" : now.get(i).text;
-            line(stack, font, text, away, 0.62 + 0.38 * near1, strength, part);
+            if (g != null) screenLine(g, font, text, away, 0.62 + 0.38 * near1, strength, part);
+            else line(stack, font, text, away, 0.62 + 0.38 * near1, strength, part);
         }
         buffer.endBatch();
+    }
+
+    private static void screenLine(net.minecraft.client.gui.GuiGraphics g, Font font, String text, double away, double big, double strength, double part) {
+        int width = font.width(text);
+        double s = 2 * Modules.lyricsSize.get() * big * Math.min(1, g.guiWidth() * 0.42 / width);
+        double time = Colors.time();
+        boolean calm = Modules.lyricsMove.is("Calm");
+        g.pose().pushMatrix();
+        g.pose().translate(g.guiWidth() / 2f, (float) (g.guiHeight() * 0.27 + away * 22 * Modules.lyricsSize.get()));
+        g.pose().scale((float) s, (float) s);
+        float x = -width / 2f;
+        for (String piece : pieces(text)) {
+            double from = (x + width / 2.0) / width;
+            double sung = calm ? 1 : smooth((part * 1.16 - from) / 0.16);
+            double rise = Modules.lyricsMove.is("Wave") ? Math.sin(time * 2.6 - from * 7) * 1.8 : calm ? 0 : -1.7 * Math.sin(sung * Math.PI);
+            g.pose().pushMatrix();
+            g.pose().translate(x, (float) (rise - 4));
+            g.drawString(font, piece, 0, 0, Colors.alpha(Colors.lerp(0xFFFFFF, color(from, time), sung), strength * (0.6 + 0.4 * sung)), true);
+            g.pose().popMatrix();
+            x += font.width(piece);
+            if (!piece.isBlank()) drawnWords++;
+        }
+        g.pose().popMatrix();
+    }
+
+    /** Letter by letter, so the color flows; Arabic and Hebrew letters belong together, so there word by word. */
+    private static String[] pieces(String text) {
+        boolean joined = text.chars().anyMatch(c -> c >= 0x590 && c <= 0x8FF);
+        return joined ? text.split("(?<= )") : text.codePoints().mapToObj(Character::toString).toArray(String[]::new);
     }
 
     private static void line(PoseStack stack, Font font, String text, double away, double big, double strength, double part) {
@@ -283,9 +407,7 @@ public final class Lyrics {
                 new Vector4f((float) (-fx * s), (float) (-fy * s), (float) (-fz * s), 0),
                 new Vector4f((float) (fx * distance), (float) (fy * distance), (float) (fz * distance), 1)));
         double time = Colors.time();
-        // Letter by letter, so the color flows; Arabic and Hebrew letters belong together, so there word by word.
-        boolean joined = text.chars().anyMatch(c -> c >= 0x590 && c <= 0x8FF);
-        String[] pieces = joined ? text.split("(?<= )") : text.codePoints().mapToObj(Character::toString).toArray(String[]::new);
+        String[] pieces = pieces(text);
         String style = Modules.lyricsMove.get();
         boolean calm = style.equals("Calm");
         boolean through = Modules.lyricsThrough.on;
