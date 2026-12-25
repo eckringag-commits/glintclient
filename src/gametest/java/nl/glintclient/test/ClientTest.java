@@ -381,7 +381,8 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitTicks(60);
         c.runOnClient(mc -> {
             check(nl.glintclient.NetherSearch.isDone(goal[0], goal[1]), "middle of a square");
-            check(Waypoints.target != null && Waypoints.target.x != goal[0], "a new goal");
+            System.out.println("[test] then " + (Waypoints.target == null ? null : Waypoints.target.x + " " + Waypoints.target.z));
+            check(Waypoints.target != null && (Waypoints.target.x != goal[0] || Waypoints.target.z != goal[1]), "a new goal");
             Modules.CLEAR_VIEW.enabled = true;
         });
         c.waitTicks(40);
