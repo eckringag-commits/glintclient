@@ -46,6 +46,7 @@ public final class Preview {
     static Setting.Choice subject(Module m) {
         if (m == Modules.WINGS) return Modules.wingStyle;
         if (m == Modules.CAPE) return Modules.capeStyle;
+        if (m == Modules.BACKBLING) return hoverChoice == Modules.blingColor ? Modules.blingColor : Modules.blingStyle;
         if (m == Modules.HALO) return hoverChoice == Modules.haloShape ? Modules.haloShape : Modules.haloStyle;
         if (m == Modules.AURA) return hoverChoice == Modules.auraColor ? Modules.auraColor
                 : hoverChoice == Modules.auraCircle || Modules.auraStyle.is("Magic Circle") && hoverChoice != Modules.auraStyle
@@ -167,7 +168,7 @@ public final class Preview {
         boolean circle = m == Modules.JUMP || m == Modules.AURA && (hoverChoice == Modules.auraCircle
                 || option(Modules.auraStyle).equals("Magic Circle"));
         double time = Colors.time();
-        boolean back = m == Modules.WINGS || m == Modules.CAPE;
+        boolean back = m == Modules.WINGS || m == Modules.CAPE || m == Modules.BACKBLING;
         // From behind for things on your back, all the way round for the rest.
         s.bodyRot = (float) (back ? 32 * Math.sin(time * 0.8) : time * 40 % 360);
 

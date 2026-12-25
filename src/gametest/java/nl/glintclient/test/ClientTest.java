@@ -294,7 +294,7 @@ public final class ClientTest implements FabricClientGameTest {
                     {Modules.HAZE, Modules.hazeColor, "Pink"}, {Modules.LAMPS, Modules.lampStyle, "Modern"},
                     {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"},
                     {Modules.KNIFE, Modules.knifeStyle, "Hunter"}, {Modules.KNIFE, Modules.knifeFinish, "Galaxy"},
-                    {Modules.SKIN_3D, Modules.skinWho, "Only me"}, {Modules.SKINS, Modules.skinStyle, "Shadow King"}, {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
+                    {Modules.SKIN_3D, Modules.skinWho, "Only me"}, {Modules.SKINS, Modules.skinStyle, "Shadow King"}, {Modules.BACKBLING, Modules.blingStyle, "Spell Book"}, {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
             for (int i = 0; i < pictures.length; i++) {
                 Module m = (Module) pictures[i][0];
                 nl.glintclient.Setting.Choice choice = (nl.glintclient.Setting.Choice) pictures[i][1];
@@ -807,6 +807,32 @@ public final class ClientTest implements FabricClientGameTest {
         System.out.println("[test] skins " + nl.glintclient.Skins.names());
         c.runOnClient(mc -> {
             check(mc.player.getSkin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM, "slim arms");
+            Modules.SKINS.enabled = false;
+        });
+
+        c.runOnClient(mc -> {
+            Modules.SKINS.enabled = true;
+            Modules.skinStyle.set("Black Knight");
+            Modules.CAPE.enabled = true;
+            Modules.BACKBLING.enabled = true;
+            check(mc.player.getSkin().cape() == null, "cape under a backbling");
+            Modules.CAPE.enabled = false;
+        });
+        for (String style : Modules.blingStyle.options()) {
+            c.runOnClient(mc -> {
+                Modules.blingStyle.set(style);
+                mc.player.yBodyRot = mc.player.yBodyRotO = 25;
+            });
+            c.waitTicks(3);
+            c.takeScreenshot("bling-" + style.replace(" ", ""));
+        }
+        server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate");
+        c.waitTicks(6);
+        c.takeScreenshot("bling-armor");
+        server.runCommand("item replace entity @a armor.chest with minecraft:air");
+        System.out.println("[test] backblings");
+        c.runOnClient(mc -> {
+            Modules.BACKBLING.enabled = false;
             Modules.SKINS.enabled = false;
         });
 

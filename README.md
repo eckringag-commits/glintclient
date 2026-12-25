@@ -26,6 +26,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **JumpCircle**: 20 drawings of light that stay on the ground where you jump and slowly fade
 - **Pictures in the menu**: right-click Wings, Cape, Halo, Aura, Sky, Haze, Lampposts or Waypoints to see how each style looks before you choose it
 - **Knives**: your sword looks like one of 6 knives in 12 skins, with tricks when you take it out and a key (I) to show it off. Damage and reach stay the same
+- **Backbling**: a jetpack, crystals, crossed blades, a shield, a slime, a boombox, a spell book or a lantern on your back, all moving. Only on your own screen
 - **Skins**: 8 skins made for Glint Client, or your own from a folder. Only on your own screen
 - **3D Skins**: hair, hats and jackets of skins stick out in 3D
 - **SkyLyrics**: the words of the song you play in the sky, in time with the music. Sends the title and artist to [lrclib.net](https://lrclib.net) to find them

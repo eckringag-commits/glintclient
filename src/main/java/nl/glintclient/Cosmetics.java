@@ -23,6 +23,7 @@ public final class Cosmetics {
 
         Wings.tick(player);
         Knives.tick(player);
+        Backblings.tick(player);
         JumpCircles.tick(player);
 
         // Halo and wings would block your view in first person.

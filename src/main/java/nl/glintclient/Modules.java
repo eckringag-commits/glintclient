@@ -103,6 +103,17 @@ public final class Modules {
             knifeStyle, knifeFinish, knifeTricks, knifeInspect, knifeSize, knifeAxes, knifeGlow, knifeHueA, knifeHueB);
 
     // Cosmetics
+    public static final Choice blingStyle = new Choice("Style", "Jetpack", () -> BlingShape.STYLES);
+    public static final Choice blingColor = new Choice("Color", "Original", "Red", "Orange", "Gold", "Green", "Cyan", "Blue", "Purple",
+            "Pink", "White", "Black", "Rainbow");
+    public static final Slider blingSize = new Slider("Size", 0.5, 2, 0.1, 1, "x");
+    public static final Slider blingHeight = new Slider("Height", -4, 4, 0.5, 0, "");
+    public static final Toggle blingCape = new Toggle("Hide my cape", true);
+    public static final Toggle blingElytra = new Toggle("Also with an elytra", false);
+    public static final Module BACKBLING = new Module("Cosmetics", "Backbling", false,
+            "Something to wear on your back that moves along with you. Visible in third person (F5).",
+            blingStyle, blingColor, blingSize, blingHeight, blingCape, blingElytra);
+
     public static final Choice skinStyle = new Choice("Skin", "Neon Ninja", Skins::names);
     public static final Choice skinArms = new Choice("Arms", "Automatic", "Wide", "Slim");
     public static final Module SKINS = new Module("Cosmetics", "Skins", false,
@@ -341,7 +352,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKINS, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, CAPE,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKINS, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, BACKBLING, CAPE,
             WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, NOTICES, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

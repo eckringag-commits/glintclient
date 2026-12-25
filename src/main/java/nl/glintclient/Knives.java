@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Your sword looks like a knife, with tricks when you take it out. Reach, damage and speed stay the same. */
 public final class Knives {
-    private static final Identifier WHITE = Identifier.fromNamespaceAndPath("glintclient", "white");
+    static final Identifier WHITE = Identifier.fromNamespaceAndPath("glintclient", "white");
     private static final Identifier PICTURE = Identifier.fromNamespaceAndPath("glintclient", "knife_picture");
     private static final int PIXELS = 252;
     private static final double DRAW = 1.1;
@@ -136,7 +136,7 @@ public final class Knives {
                 Colors.hsb(Modules.knifeHueB.get() / 360, 0.85, 1));
     }
 
-    private static void load() {
+    static void load() {
         if (loaded) return;
         loaded = true;
         NativeImage image = new NativeImage(2, 2, false);

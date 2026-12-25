@@ -78,6 +78,7 @@ public final class GlintClient implements ClientModInitializer {
                 helper.register(new Wings(avatar));
                 helper.register(new Extras(avatar));
                 helper.register(new Skin3D(avatar));
+                helper.register(new Backblings(avatar));
             }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("glintclient", "hud"), Hud::render);

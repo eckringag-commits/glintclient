@@ -83,7 +83,7 @@ public final class Capes {
         ClientAsset.Texture cape = chosen != null ? chosen : skin.cape();
         // An elytra without its own picture shows the cape, also when the cape itself is hidden.
         ClientAsset.Texture elytra = chosen != null ? chosen : skin.elytra() != null ? skin.elytra() : cape;
-        if (Modules.WINGS.enabled && Modules.wingCape.on) cape = null;
+        if (Modules.WINGS.enabled && Modules.wingCape.on || Modules.BACKBLING.enabled && Modules.blingCape.on) cape = null;
         else if (chosen == null) return skin;
         return new PlayerSkin(skin.body(), cape, elytra, skin.model(), skin.secure());
     }
