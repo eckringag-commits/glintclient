@@ -71,6 +71,19 @@ public final class MacCheck {
         Thread.sleep(4000);
         System.out.println("[mac] state " + w.state().replace('\n', '|'));
         check(w.state().startsWith("120 60 420 640"), "place");
+        // Far outside every screen: it has to stay completely in view.
+        for (int[] far : new int[][] {{5000, 60}, {-3000, 60}, {300, 4000}}) {
+            w.place(far[0], far[1], 420, 640);
+            Thread.sleep(2500);
+            String[] at = w.state().split("\n")[0].split(" ");
+            System.out.println("[mac] asked for " + far[0] + " " + far[1] + ", got " + String.join(" ", at));
+            double left = Double.parseDouble(at[0]);
+            double top = Double.parseDouble(at[1]);
+            var screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
+            check(left >= 0 && top >= 0 && left + 420 <= screen.width && top + 640 <= screen.height, "window outside the screen");
+        }
+        w.place(120, 60, 420, 640);
+        Thread.sleep(2000);
         for (VideoPlayer.Key key : new VideoPlayer.Key[] {VideoPlayer.Key.NEXT, VideoPlayer.Key.PREVIOUS,
                 VideoPlayer.Key.K, VideoPlayer.Key.M, VideoPlayer.Key.SPACE}) w.key(key);
         Thread.sleep(2500);

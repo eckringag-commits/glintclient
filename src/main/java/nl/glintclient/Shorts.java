@@ -88,11 +88,21 @@ public final class Shorts {
             double size = Modules.shortsSize.get() / 100;
             String side = Modules.shortsPlace.get();
             // On a Mac these numbers are screen points, which is what the video window uses there.
-            var w = mc.getWindow();
             boolean auto = Modules.shortsAuto.on;
-            int[] mac = MediaBridge.mac() ? new int[] {w.getX(), w.getY(), w.getScreenWidth(), w.getScreenHeight()} : null;
+            int[] mac = MediaBridge.mac() ? gameArea(mc.getWindow().handle()) : null;
             WORKER.execute(() -> follow(size, side, mac, auto));
         }
+    }
+
+    /** Asks the system itself, because Minecraft's own numbers can be old in fullscreen or on a second screen. */
+    private static int[] gameArea(long handle) {
+        int[] x = new int[1];
+        int[] y = new int[1];
+        int[] w = new int[1];
+        int[] h = new int[1];
+        GLFW.glfwGetWindowPos(handle, x, y);
+        GLFW.glfwGetWindowSize(handle, w, h);
+        return new int[] {x[0], y[0], w[0], h[0]};
     }
 
     private static void key(VideoPlayer.Key code) {

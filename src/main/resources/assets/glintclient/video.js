@@ -19,7 +19,9 @@ function run(args) {
     panel.level = 1000;
     panel.hidesOnDeactivate = false;
     panel.releasedWhenClosed = false;
-    panel.collectionBehavior = 1 | 256; // on every desktop and above fullscreen apps
+    // On every desktop, above fullscreen apps and next to every app in Stage Manager. It stays where it is when macOS
+    // slides the other windows away, for example after a click on the wallpaper.
+    panel.collectionBehavior = 1 | 16 | 64 | 256 | (1 << 18);
 
     const config = $.WKWebViewConfiguration.alloc.init;
     config.mediaTypesRequiringUserActionForPlayback = 0;
@@ -78,6 +80,35 @@ function run(args) {
         ended = now;
     }
 
+    // Keeps a window completely on the screen that shows most of it.
+    function fit(x, y, w, h) {
+        const screens = $.NSScreen.screens;
+        let best = null;
+        for (let i = 0; i < Number(screens.count); i++) {
+            const s = screens.objectAtIndex(i).visibleFrame;
+            const wide = Math.min(x + w, s.origin.x + s.size.width) - Math.max(x, s.origin.x);
+            const high = Math.min(y + h, s.origin.y + s.size.height) - Math.max(y, s.origin.y);
+            // Negative means that it is next to this screen; then the nearest one wins.
+            const score = wide > 0 && high > 0 ? wide * high : Math.min(wide, 0) + Math.min(high, 0);
+            if (!best || score > best.score) best = { score, s };
+        }
+        const s = best.s;
+        w = Math.min(w, s.size.width);
+        h = Math.min(h, s.size.height);
+        return $.NSMakeRect(Math.max(s.origin.x, Math.min(x, s.origin.x + s.size.width - w)),
+            Math.max(s.origin.y, Math.min(y, s.origin.y + s.size.height - h)), w, h);
+    }
+
+    // After moving a screen, or dragging it away by accident.
+    function comeBack() {
+        if (Number($.NSEvent.pressedMouseButtons) !== 0) return;
+        const f = panel.frame;
+        const good = fit(f.origin.x, f.origin.y, f.size.width, f.size.height);
+        if (Math.abs(good.origin.x - f.origin.x) > f.size.width * 0.3 || Math.abs(good.origin.y - f.origin.y) > f.size.height * 0.3) {
+            panel.setFrameDisplay(good, true);
+        }
+    }
+
     let done = 0;
     let quit = false;
     function commands() {
@@ -92,7 +123,7 @@ function run(args) {
                 // The game counts from the top of the main screen, macOS from the bottom.
                 const [x, y, w, h] = rest.map(Number);
                 const total = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
-                panel.setFrameDisplay($.NSMakeRect(x, total - y - h, w, h), true);
+                panel.setFrameDisplay(fit(x, total - y - h, w, h), true);
                 panel.orderFrontRegardless;
             }
         }
@@ -139,6 +170,7 @@ function run(args) {
             else app.sendEvent(event);
         }
         if (++ticks % 2 === 0) { commands(); autoScroll(); }
+        if (ticks % 25 === 0) comeBack();
         if (ticks % 15 === 0) state();
     }
     panel.close;
