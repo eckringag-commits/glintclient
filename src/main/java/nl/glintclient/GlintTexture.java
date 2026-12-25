@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import java.util.List;
-import java.util.stream.IntStream;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -100,7 +100,12 @@ public final class GlintTexture extends DynamicTexture {
     private static final Identifier ARMOR =
             Identifier.withDefaultNamespace("textures/misc/enchanted_glint_armor.png");
 
+    // Only the job writes here while it runs.
     private static final int[] FRAME = new int[SIZE * SIZE];
+    private static final int[] ARMOR_FRAME = new int[SIZE * SIZE];
+    private static final double[][] CELLS = new double[256][3];
+    private static CompletableFuture<Void> job;
+    private static volatile double frameTime;
     private static GlintTexture item;
     private static GlintTexture armor;
     private static double phase;
@@ -137,35 +142,51 @@ public final class GlintTexture extends DynamicTexture {
             mc.getTextureManager().register(ARMOR, armor);
         }
         phase += Modules.glintSpeed.get() / 80;
+        // The picture is made on another thread, so a heavy pattern never slows down the game.
+        if (job != null) {
+            if (!job.isDone()) return;
+            item.show(FRAME);
+            armor.show(ARMOR_FRAME);
+        }
         CUSTOM[0] = Colors.hsb(Modules.glintHueA.get() / 360, 0.9, 1);
         CUSTOM[1] = Colors.hsb(Modules.glintHueB.get() / 360, 0.9, 1);
-
-        int index = Math.max(0, NAMES.indexOf(Modules.glintStyle.get()));
-        Style style = STYLES.get(index);
+        Style style = STYLES.get(Math.max(0, NAMES.indexOf(Modules.glintStyle.get())));
         double strength = Modules.glintStrength.get() / 100;
-        IntStream.range(0, SIZE).parallel().forEach(y -> {
-            for (int x = 0; x < SIZE; x++) {
-                FRAME[y * SIZE + x] = color(style, x, y, strength);
-            }
-        });
-        item.show(1);
-        armor.show(0.75);
+        frameTime = phase;
+        job = CompletableFuture.runAsync(() -> draw(style, strength));
     }
 
-    private void show(double strength) {
+    private static void draw(Style style, double strength) {
+        // The middle of every cell, once per frame.
+        for (int i = 0; i < 16; i++) {
+            for (int j = 0; j < 16; j++) {
+                int h = hash(i, j);
+                CELLS[i * 16 + j][0] = 0.5 + 0.35 * wave(h % 100 / 100.0 + frameTime * 0.5);
+                CELLS[i * 16 + j][1] = 0.5 + 0.35 * wave(h / 100 % 100 / 100.0 - frameTime * 0.4);
+                CELLS[i * 16 + j][2] = h / 10000 % 100 / 100.0;
+            }
+        }
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                int color = color(style, x, y, strength);
+                FRAME[y * SIZE + x] = 0xFF000000 | color;
+                ARMOR_FRAME[y * SIZE + x] = 0xFF000000 | Colors.lerp(0, color, 0.75);
+            }
+        }
+    }
+
+    private void show(int[] frame) {
         NativeImage image = getPixels();
         if (image == null) return;
         for (int y = 0; y < SIZE; y++) {
-            for (int x = 0; x < SIZE; x++) {
-                image.setPixel(x, y, 0xFF000000 | Colors.lerp(0, FRAME[y * SIZE + x], strength));
-            }
+            for (int x = 0; x < SIZE; x++) image.setPixel(x, y, frame[y * SIZE + x]);
         }
         upload();
     }
 
     /** Only whole waves across the texture, so the edges join up. */
     private static int color(Style style, int x, int y, double strength) {
-        double t = phase;
+        double t = frameTime;
         String effect = Modules.glintEffect.get();
         int size = (int) Modules.glintSize.get();
         // Bigger pictures are not possible without seams, so a higher size means more and finer detail.
@@ -240,7 +261,7 @@ public final class GlintTexture extends DynamicTexture {
                 light = 0.25 + 0.75 * Math.abs(c) * (0.6 + 0.4 * wave(u + v + t));
             }
             case CELLS -> {
-                double[] cell = cell(u * 4, v * 4, size * 4, t);
+                double[] cell = cell(u * 4, v * 4, size * 4);
                 hue = cell[1] + t * 0.4;
                 light = 0.3 + 0.35 * cell[1] + 0.9 * Math.exp(-cell[0] * 14);
             }
@@ -373,28 +394,28 @@ public final class GlintTexture extends DynamicTexture {
     }
 
     /** Distance to the nearest crack and a fixed random value per cell; repeats after "wrap" cells. */
-    private static double[] cell(double x, double y, int wrap, double t) {
+    private static double[] cell(double x, double y, int wrap) {
         int ix = (int) Math.floor(x);
         int iy = (int) Math.floor(y);
-        double first = 9;
-        double second = 9;
+        double first = 99;
+        double second = 99;
         double id = 0;
         for (int i = ix - 1; i <= ix + 1; i++) {
             for (int j = iy - 1; j <= iy + 1; j++) {
-                int h = hash(Math.floorMod(i, wrap), Math.floorMod(j, wrap));
-                double cx = i + 0.5 + 0.35 * wave(h % 100 / 100.0 + t * 0.5);
-                double cy = j + 0.5 + 0.35 * wave(h / 100 % 100 / 100.0 - t * 0.4);
-                double d = Math.hypot(x - cx, y - cy);
+                double[] c = CELLS[Math.floorMod(i, wrap) * 16 + Math.floorMod(j, wrap)];
+                double dx = x - i - c[0];
+                double dy = y - j - c[1];
+                double d = dx * dx + dy * dy;
                 if (d < first) {
                     second = first;
                     first = d;
-                    id = h / 10000 % 100 / 100.0;
+                    id = c[2];
                 } else if (d < second) {
                     second = d;
                 }
             }
         }
-        return new double[] {second - first, id};
+        return new double[] {Math.sqrt(second) - Math.sqrt(first), id};
     }
 
     private static double wave(double turns) {
