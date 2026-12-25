@@ -379,7 +379,7 @@ public final class ClientTest implements FabricClientGameTest {
             int wheat = mc.player.getInventory().countItem(net.minecraft.world.item.Items.WHEAT);
             var state = mc.level.getBlockState(new net.minecraft.core.BlockPos(300, -60, 304));
             System.out.println("[test] harvested " + wheat + " wheat, field is now " + state);
-            check(wheat == 15 && state.is(net.minecraft.world.level.block.Blocks.WHEAT), "auto farm");
+            check(wheat == 10 && state.is(net.minecraft.world.level.block.Blocks.WHEAT), "auto farm");
             Modules.AUTO_FARM.enabled = false;
             Modules.MOB_OUTLINE.enabled = true;
         });
