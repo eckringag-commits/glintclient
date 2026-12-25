@@ -804,6 +804,50 @@ public final class ClientTest implements FabricClientGameTest {
         server.runCommand("kill @e[type=!player]");
         server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[enchantment_glint_override=true]");
 
+        // Lampposts at night: light on your screen, nothing on the server, and everything gone afterwards.
+        server.runCommand("time set midnight");
+        c.runOnClient(mc -> {
+            Modules.LAMPS.enabled = true;
+            mc.player.setXRot(2);
+        });
+        c.waitTicks(80);
+        for (String style : Modules.lampStyle.options()) {
+            c.runOnClient(mc -> Modules.lampStyle.set(style));
+            c.waitTicks(3);
+            c.takeScreenshot("lamps-" + style.replace(" ", ""));
+        }
+        net.minecraft.core.BlockPos lamp = c.computeOnClient(mc -> nl.glintclient.Lamps.anyLight());
+        int lamps = c.computeOnClient(mc -> nl.glintclient.Lamps.count());
+        check(lamp != null, "no lampposts");
+        int bright = c.computeOnClient(mc -> mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, lamp.below(3)));
+        boolean serverAir = server.computeOnServer(s -> s.overworld().getBlockState(lamp).isAir());
+        c.runOnClient(mc -> Modules.LAMPS.enabled = false);
+        c.waitTicks(20);
+        int after = c.computeOnClient(mc -> mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, lamp.below(3)));
+        boolean clean = c.computeOnClient(mc -> mc.level.getBlockState(lamp).isAir());
+        System.out.println("[test] lampposts " + lamps + ", light " + bright + ", after " + after + ", server untouched " + serverAir + ", clean " + clean);
+        check(lamps > 5 && bright >= 11 && after == 0 && serverAir && clean, "lampposts");
+        server.runCommand("time set noon");
+
+        // The looks of the waypoints.
+        c.runOnClient(mc -> mc.player.setXRot(18));
+        for (String style : Modules.wpArrowStyle.options()) {
+            c.runOnClient(mc -> {
+                Modules.wpArrowStyle.set(style);
+                var t = Waypoints.target.pos();
+                mc.player.setYRot((float) Math.toDegrees(Math.atan2(-(t.x - mc.player.getX()), t.z - mc.player.getZ())));
+            });
+            c.waitTicks(3);
+            c.takeScreenshot("arrows-" + style);
+        }
+        double[] stand = c.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+        c.runOnClient(mc -> Modules.wpArrowStyle.set("Chevrons"));
+        server.runCommand("execute as @a at @s run tp @s 12.5 ~ 17.5 0 -5");
+        c.waitTicks(10);
+        c.takeScreenshot("waypoint-near");
+        server.runCommand("tp @a " + stand[0] + " " + stand[1] + " " + stand[2] + " 0 0");
+        c.waitTicks(10);
+
         // Glints up close.
         for (String style : new String[] {"Dragon Fire", "Hex Shield", "Liquid Silk", "Hearts", "Cyber", "Rainbow Bubbles"}) {
             c.runOnClient(mc -> Modules.glintStyle.set(style));

@@ -53,6 +53,17 @@ public final class Modules {
 
     public static final Module FULLBRIGHT = new Module("Visuals", "Fullbright", false, "No more dark places.");
 
+    public static final Choice lampStyle = new Choice("Style", "Street Lamp", "Modern", "Paper Lantern", "Crystal");
+    public static final Choice lampColor = new Choice("Color", "Warm", "White", "Purple", "Blue", "Green", "Pink", "Red", "Rainbow");
+    public static final Slider lampSpace = new Slider("Space between", 6, 24, 1, 12, " blocks");
+    public static final Slider lampRange = new Slider("Range", 16, 64, 4, 40, "m");
+    public static final Slider lampHeight = new Slider("Height", 2, 7, 1, 4, " blocks");
+    public static final Toggle lampLight = new Toggle("Real light", true);
+    public static final Toggle lampGlow = new Toggle("Glow", true);
+    public static final Module LAMPS = new Module("Visuals", "Lampposts", false,
+            "Fullbright with style: lampposts light up the world around you. Only on your screen.",
+            lampStyle, lampColor, lampSpace, lampRange, lampHeight, lampLight, lampGlow);
+
     public static final Module CLEAR_VIEW = new Module("Visuals", "ClearView", false,
             "No haze in the air, so you see as far as your render distance. Great in the Nether.");
 
@@ -135,6 +146,10 @@ public final class Modules {
     public static final Toggle wpLabels = new Toggle("Labels", true);
     public static final Toggle wpBeams = new Toggle("Beams", true);
     public static final Toggle wpPath = new Toggle("Arrows on the ground", true);
+    public static final Choice wpArrowStyle = new Choice("Arrow style", "Chevrons", "Floating", "Ribbon", "Dots");
+    public static final Choice wpArrowColor = new Choice("Arrow color", "Waypoint", "Rainbow", "Menu color", "White");
+    public static final Slider wpArrowLength = new Slider("Arrow distance", 6, 40, 1, 20, "m");
+    public static final Choice wpBeamStyle = new Choice("Beam style", "Spiral", "Simple");
     public static final Toggle wpDeath = new Toggle("Save death location", true);
     public static final Slider wpDistance = new Slider("Max distance", 100, 10000, 100, 10000, "m");
     public static final Toggle wpDelete = new Toggle("Delete on arrival", true);
@@ -144,7 +159,7 @@ public final class Modules {
             new Action("Open waypoints / enter coords",
                     () -> Minecraft.getInstance().setScreen(new WaypointScreen())),
             new Action("Save my position", Waypoints::addHere),
-            wpLabels, wpBeams, wpPath, wpDeath, wpDelete, wpFlySpeed, wpDistance);
+            wpLabels, wpBeams, wpBeamStyle, wpPath, wpArrowStyle, wpArrowColor, wpArrowLength, wpDeath, wpDelete, wpFlySpeed, wpDistance);
 
     public static final Slider freecamSpeed = new Slider("Speed", 2, 60, 1, 14, " b/s");
     public static final Module FREECAM = new Module("World", "Freecam", false,
@@ -261,7 +276,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, CLEAR_VIEW, HAZE, HITBOXES, TRAIL, HALO, AURA, WINGS, CAPE,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, TRAIL, HALO, AURA, WINGS, CAPE,
             WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

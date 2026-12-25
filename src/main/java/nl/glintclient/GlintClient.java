@@ -55,6 +55,7 @@ public final class GlintClient implements ClientModInitializer {
             NetherSearch.tick(mc);
             FlyTo.tick(mc);
             BlockEsp.tick(mc);
+            Lamps.tick(mc);
             GlintTexture.tick(mc);
             Skies.tick();
             Cosmetics.tick(mc);

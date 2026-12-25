@@ -10,7 +10,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
@@ -164,65 +163,11 @@ public final class Waypoints {
     public static void render(PoseStack.Pose pose, VertexConsumer out, Vec3 camera, LocalPlayer player, float partial) {
         if (Modules.wpBeams.on) {
             for (Waypoint w : here()) {
-                if (shown(w, player.position())) beam(pose, out, camera, w);
+                if (shown(w, player.position())) WaypointArt.beam(pose, out, camera, w);
             }
         }
         if (Modules.wpPath.on && target != null && target.dimension.equals(dimension())) {
-            path(pose, out, camera, player, partial);
-        }
-    }
-
-    private static void beam(PoseStack.Pose pose, VertexConsumer out, Vec3 camera, Waypoint w) {
-        Vec3 rel = w.pos().subtract(camera);
-        double distance = Math.sqrt(rel.x * rel.x + rel.z * rel.z);
-        // Far beams are drawn closer by, otherwise the fog hides them.
-        double max = 100;
-        double scale = distance > max ? max / distance : 1;
-        double x = rel.x * scale;
-        double z = rel.z * scale;
-        double bottom = distance > max ? -200 : rel.y;
-        double top = distance > max ? 300 : Math.max(320 - camera.y, rel.y + 100);
-        for (int layer = 0; layer < 2; layer++) {
-            double r = layer == 0 ? 0.12 : 0.35;
-            int low = Colors.alpha(w.color, layer == 0 ? 0.8 : 0.25);
-            int high = Colors.alpha(w.color, 0);
-            double[][] c = {{-r, -r}, {r, -r}, {r, r}, {-r, r}};
-            for (int i = 0; i < 4; i++) {
-                double[] a = c[i];
-                double[] b = c[(i + 1) % 4];
-                Trails.quad(pose, out, new Vec3(x + a[0], bottom, z + a[1]), new Vec3(x + b[0], bottom, z + b[1]),
-                        new Vec3(x + b[0], top, z + b[1]), new Vec3(x + a[0], top, z + a[1]), low, low, high, high);
-            }
-        }
-    }
-
-    /** Moving arrows on the ground that point at the target. */
-    private static void path(PoseStack.Pose pose, VertexConsumer out, Vec3 camera, LocalPlayer player, float partial) {
-        Vec3 from = player.getPosition(partial);
-        Vec3 to = target.pos();
-        double dx = to.x - from.x;
-        double dz = to.z - from.z;
-        double distance = Math.sqrt(dx * dx + dz * dz);
-        if (distance < 1.5) return;
-        dx /= distance;
-        dz /= distance;
-        Vec3 forward = new Vec3(dx, 0, dz);
-        Vec3 side = new Vec3(-dz, 0, dx);
-        double move = Colors.time() * 2 % 1.5;
-        for (double d = 1.5 + move; d < Math.min(distance, 16); d += 1.5) {
-            double x = from.x + dx * d;
-            double z = from.z + dz * d;
-            int ground = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                    (int) Math.floor(x), (int) Math.floor(z));
-            // In caves the surface is far away, so stay at foot height there.
-            double y = Math.abs(ground - from.y) <= 5 ? ground : from.y;
-            Vec3 tip = new Vec3(x, y + 0.08, z).subtract(camera);
-            int color = Colors.alpha(target.color, 0.85 * (1 - d / 17));
-            for (int s = -1; s <= 1; s += 2) {
-                Vec3 wing = tip.add(side.scale(0.4 * s)).subtract(forward.scale(0.4));
-                Vec3 thick = forward.scale(-0.22);
-                Trails.quad(pose, out, tip, wing, wing.add(thick), tip.add(thick), color, color, color, color);
-            }
+            WaypointArt.path(pose, out, camera, player, partial, target);
         }
     }
 
@@ -243,39 +188,22 @@ public final class Waypoints {
                 Vec3 screen = mc.gameRenderer.projectPointToScreen(at);
                 int x = (int) ((screen.x + 1) / 2 * g.guiWidth());
                 int y = (int) ((1 - screen.y) / 2 * g.guiHeight());
-                String text = w.name + " \u00a77" + meters(w.pos().distanceTo(me));
-                int half = font.width(text) / 2 + 4;
+                String distance = meters(w.pos().distanceTo(me));
+                int half = (font.width(w.name) + font.width(distance)) / 2 + 14;
                 if (x < -half || x > g.guiWidth() + half || y < -10 || y > g.guiHeight() + 10) continue;
-                Draw.rounded(g, x - half, y - 7, half * 2, 14, 3, 0x90101018);
-                g.fill(x - half + 3, y + 5, x + half - 3, y + 6, 0xFF000000 | w.color);
-                g.drawString(font, text, x - half + 4, y - 4, 0xFFFFFFFF);
+                boolean near = Math.hypot(x - g.guiWidth() / 2.0, y - g.guiHeight() / 2.0) < 30;
+                WaypointArt.label(g, font, x, y, w, distance, near);
             }
         }
         if (FlyTo.goal() != null) {
-            g.drawCenteredString(font, "Flying... sneak to stop", g.guiWidth() / 2, 40 + Spotify.topSpace(), 0xFFFFFFFF);
+            g.drawCenteredString(font, "Flying... sneak to stop", g.guiWidth() / 2, 48 + Spotify.topSpace(), 0xFFFFFFFF);
         }
         if (target == null) return;
 
         boolean here = target.dimension.equals(dimension());
-        String text = here ? target.name + " \u00a77" + meters(target.pos().distanceTo(me))
-                : target.name + " \u00a77is in " + target.dimension.replace("minecraft:", "");
-        int half = font.width(text) / 2 + 14;
-        int cx = g.guiWidth() / 2;
-        int top = 18 + Spotify.topSpace();
-        Draw.rounded(g, cx - half, top, half * 2, 18, 4, 0xB0101018);
-        g.drawString(font, text, cx - half + 21, top + 5, 0xFFFFFFFF);
-        if (here) {
-            double angle = Math.atan2(-(target.pos().x - me.x), target.pos().z - me.z) - Math.toRadians(camera.yRot());
-            var pose = g.pose();
-            pose.pushMatrix();
-            pose.translate(cx - half + 11, top + 9);
-            pose.rotate((float) angle);
-            for (int i = 0; i < 6; i++) {
-                g.fill(-i / 2 - 1, i - 5, i / 2 + 1, i - 4, 0xFF000000 | target.color);
-            }
-            g.fill(-1, 1, 1, 5, 0xFF000000 | target.color);
-            pose.popMatrix();
-        }
+        String distance = here ? meters(target.pos().distanceTo(me)) : "in " + target.dimension.replace("minecraft:", "");
+        Float angle = here ? (float) (Math.atan2(-(target.pos().x - me.x), target.pos().z - me.z) - Math.toRadians(camera.yRot())) : null;
+        WaypointArt.guide(g, font, g.guiWidth() / 2, 16 + Spotify.topSpace(), target, distance, angle);
     }
 
     public static String meters(double d) {

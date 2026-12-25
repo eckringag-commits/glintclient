@@ -23,6 +23,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Sandbox**: Fly, Noclip, Speed, NoFall, FastMine, AutoFarm, Xray, MobOutline and BaseFinder for your own worlds. See [SANDBOX.md](SANDBOX.md)
 - **Fullbright**
 - **Halo** and **Aura**: a 3D halo and a glow around you, in many shapes and colors
+- **Lampposts**: lampposts around you that give real light, only on your own screen
 - **Haze**: colored haze in the distance
 - **Sky**: also plain sky colors and your own color mix
 - **Hitboxes**: colored hitboxes like F3 + B, not through walls

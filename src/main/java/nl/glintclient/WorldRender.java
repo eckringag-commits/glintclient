@@ -66,12 +66,21 @@ public final class WorldRender {
         PoseStack stack = context.matrices() == null ? new PoseStack() : context.matrices();
 
         boolean ribbon = Trails.hasRibbon() && !mc.player.isInvisible();
-        if (ribbon || Modules.WAYPOINTS.enabled) {
+        if (ribbon) {
             RenderType type = RenderTypes.lightning();
             VertexConsumer out = context.consumers().getBuffer(type);
-            if (ribbon) Trails.render(stack.last(), out, camera.position(), mc.player, partial);
-            if (Modules.WAYPOINTS.enabled) Waypoints.render(stack.last(), out, camera.position(), mc.player, partial);
+            Trails.render(stack.last(), out, camera.position(), mc.player, partial);
             finish(context, type);
+        }
+        if (Lamps.count() > 0) {
+            Lamps.render(stack.last(), context.consumers().getBuffer(glow(true)), camera.position(), false);
+            finish(context, glow(true));
+            Lamps.render(stack.last(), context.consumers().getBuffer(glow(false)), camera.position(), true);
+            finish(context, glow(false));
+        }
+        if (Modules.WAYPOINTS.enabled) {
+            Waypoints.render(stack.last(), context.consumers().getBuffer(glow(false)), camera.position(), mc.player, partial);
+            finish(context, glow(false));
         }
         if (Modules.HITBOXES.enabled && mc.level != null) {
             RenderType type = RenderTypes.lines();
