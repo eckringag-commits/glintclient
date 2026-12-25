@@ -157,6 +157,11 @@ public final class Modules {
             new Action("Open sounds", () -> Minecraft.getInstance().setScreen(new SoundScreen())),
             soundVolume, soundOwnVolume, soundStop);
 
+    public static final Toggle fortressGuide = new Toggle("Guide me there", true);
+    public static final Module FORTRESS = new Module("World", "FortressFinder", false,
+            "Singleplayer: finds the nearest fortress. On servers: marks a fortress as soon as you see it.",
+            new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide);
+
     // Sandbox: only in your own world, see Access
     public static final Module FLY = new Module("Sandbox", "Fly", false,
             "Creative flight in survival: press jump twice. Singleplayer only.");
@@ -187,6 +192,6 @@ public final class Modules {
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, TRAIL, HALO, WINGS,
-            WAYPOINTS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
+            WAYPOINTS, FORTRESS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

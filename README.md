@@ -22,6 +22,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Soundboard**: your own sounds on a key, also in [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat)
 - **Sandbox**: Fly, Noclip, Speed, NoFall, FastMine, AutoFarm, Xray, MobOutline and BaseFinder for your own worlds. See [SANDBOX.md](SANDBOX.md)
 - **Fullbright**
+- **FortressFinder**: the nearest Nether fortress in singleplayer; on servers it marks a fortress once you can see it
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 
 Only you can see the cosmetics. The TP button uses `/tp`, so it only works where you may use that command.

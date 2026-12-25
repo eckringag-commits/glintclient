@@ -245,6 +245,7 @@ public final class ClientTest implements FabricClientGameTest {
 
             sounds(c);
             sandbox(c, world);
+            fortress(c, world);
 
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
@@ -306,6 +307,49 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(5);
             System.out.println("[test] everything passed");
         }
+    }
+
+    private static void fortress(ClientGameTestContext c, TestSingleplayerContext world) {
+        var server = world.getServer();
+        // Asked from the Overworld, so the answer has to be in Nether coordinates.
+        c.runOnClient(mc -> nl.glintclient.Fortress.locate());
+        c.waitTicks(100);
+        c.runOnClient(mc -> System.out.println("[test] located: " + Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress"))
+                .map(w -> w.dimension + " " + w.x + " " + w.z).toList()));
+
+        // Bricks behind a wall must stay secret, bricks in sight must be found.
+        server.runCommand("gamemode creative @a");
+        server.runCommand("execute in minecraft:the_nether run forceload add 3000 3000 3063 3063");
+        c.waitTicks(60);
+        server.runCommand("execute in minecraft:the_nether run fill 3005 90 3005 3035 100 3030 minecraft:air");
+        server.runCommand("execute in minecraft:the_nether run fill 3005 101 3005 3035 101 3030 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3005 90 3031 3035 101 3031 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3010 89 3005 3030 89 3030 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3015 90 3033 3025 97 3036 minecraft:nether_bricks");
+        server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3008.5 0 0");
+        c.waitTicks(20);
+        c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:the_nether") && mc.screen == null, 1200);
+        long before = fortresses(c);
+        c.runOnClient(mc -> Modules.FORTRESS.enabled = true);
+        c.waitTicks(200);
+        check(fortresses(c) == before, "a hidden fortress was given away");
+        server.runCommand("execute in minecraft:the_nether run fill 3018 90 3031 3022 94 3031 minecraft:air");
+        server.runCommand("execute in minecraft:the_nether run fill 3018 90 3032 3022 94 3032 minecraft:air");
+        c.waitTicks(200);
+        c.takeScreenshot("fortress");
+        long after = fortresses(c);
+        System.out.println("[test] fortress waypoints before " + before + ", after opening the wall " + after);
+        check(after == before + 1, "a visible fortress was not found");
+        c.runOnClient(mc -> Modules.FORTRESS.enabled = false);
+        server.runCommand("execute in minecraft:overworld run tp @a 0.5 -60 0.5 0 0");
+        c.waitTicks(20);
+        c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:overworld") && mc.screen == null, 1200);
+        server.runCommand("gamemode survival @a");
+        c.waitTicks(20);
+    }
+
+    private static long fortresses(ClientGameTestContext c) {
+        return c.computeOnClient(mc -> Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress")).count());
     }
 
     private static void where(ClientGameTestContext c, TestSingleplayerContext world, String when) {

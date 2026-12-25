@@ -47,6 +47,7 @@ public final class GlintClient implements ClientModInitializer {
             Access.tick(mc);
             Freecam.tick(mc);
             Sandbox.tick(mc);
+            Fortress.tick(mc);
             FlyTo.tick(mc);
             BlockEsp.tick(mc);
             GlintTexture.tick(mc);
