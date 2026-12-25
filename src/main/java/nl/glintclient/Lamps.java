@@ -292,7 +292,7 @@ public final class Lamps {
             Vec3 side = Math.abs(away.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(-away.z, 0, away.x).normalize();
             Vec3 up = side.cross(away);
             double breathe = 1 + 0.05 * Math.sin(Colors.time() * 1.7 + at.x);
-            disc(middle.subtract(away.scale(0.3)), side, up, 0.45 * breathe, color, 0.5);
+            disc(middle.subtract(away.scale(0.3)), side, up, 0.45 * breathe, color, 0.32);
             disc(middle, side, up, 1.5 * breathe, color, 0.28);
             disc(point(x, 0.03, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 2.4, color, 0.22);
         }

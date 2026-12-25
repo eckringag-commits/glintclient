@@ -55,7 +55,7 @@ public final class Modules {
 
     public static final Choice lampStyle = new Choice("Style", "Street Lamp", "Modern", "Paper Lantern", "Crystal");
     public static final Choice lampColor = new Choice("Color", "Warm", "White", "Purple", "Blue", "Green", "Pink", "Red", "Rainbow");
-    public static final Slider lampSpace = new Slider("Space between", 6, 24, 1, 12, " blocks");
+    public static final Slider lampSpace = new Slider("Space between", 6, 24, 1, 9, " blocks");
     public static final Slider lampRange = new Slider("Range", 16, 64, 4, 40, "m");
     public static final Slider lampHeight = new Slider("Height", 2, 7, 1, 4, " blocks");
     public static final Toggle lampLight = new Toggle("Real light", true);
