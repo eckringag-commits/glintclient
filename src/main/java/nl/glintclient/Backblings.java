@@ -63,7 +63,7 @@ public final class Backblings extends RenderLayer<AvatarRenderState, PlayerModel
         double time = Colors.time();
         // Room for the jacket in 3D or a chestplate.
         float back = state.chestEquipment.isEmpty() ? 0.17f : elytra ? 0.26f : 0.2f;
-        float size = Modules.blingSize.f();
+        float size = Modules.blingSize.f() * 1.35f;
         Knives.load();
         stack.pushPose();
         getParentModel().body.translateAndRotate(stack);
