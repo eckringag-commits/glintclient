@@ -304,7 +304,7 @@ public final class ClickGui extends ScaledScreen {
         g.fill(x + 6, by, x + W - 6, by + 1, 0xFF333333);
         checkbox(g, x + 6, by + 5, animate("active", open.enabled));
         g.drawString(font, "Active", x + 20, by + 6, TEXT);
-        String hint = "Esc or right click: close";
+        String hint = notice != null && open == Modules.THEME ? fit(notice, W - 90) : "Esc or right click: close";
         g.drawString(font, hint, x + W - 6 - font.width(hint), by + 6, 0xFF6E6E6E);
     }
 

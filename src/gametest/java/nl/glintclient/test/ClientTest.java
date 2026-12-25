@@ -81,7 +81,7 @@ public final class ClientTest implements FabricClientGameTest {
             }
             c.runOnClient(mc -> Modules.glintStyle.set("Galaxy"));
 
-            cosmetics(c, world.getServer());
+            cosmetics(c, world);
 
             // Every sky has to load, including the ones from a folder and a pack.
             check(Skies.names().contains("My Panorama"), "sky from folder missing: " + Skies.names());
@@ -645,7 +645,7 @@ public final class ClientTest implements FabricClientGameTest {
     }
 
     /** Capes, 3D wings and hitboxes. */
-    private static void cosmetics(ClientGameTestContext c, TestServerContext server) {
+    private static void cosmetics(ClientGameTestContext c, net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext server) {
         c.runOnClient(mc -> {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             Modules.CAPE.enabled = true;
