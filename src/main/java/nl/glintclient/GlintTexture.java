@@ -188,6 +188,10 @@ public final class GlintTexture extends DynamicTexture {
             v *= 3;
             size *= 3;
         }
+        if (style.pattern == Pattern.FLAMES || style.pattern == Pattern.SILK) {
+            u *= 2;
+            v *= 2;
+        }
         switch (style.pattern) {
             case PLASMA -> {
                 double s = wave(u + t) + wave(2 * v - t) + wave(u + v + t * 0.7) + wave(2 * v + 0.2 * wave(u));
@@ -257,8 +261,8 @@ public final class GlintTexture extends DynamicTexture {
                 double s = wave(3 * u + 0.25 * wave(2 * v + 2 * t)) + wave(2 * u - 0.2 * wave(3 * v + 3 * t))
                         + 0.6 * wave(5 * u + 0.3 * wave(v + 2 * t) + 0.5);
                 double heat = Math.clamp(0.5 + 0.22 * s + 0.2 * wave(v + t * 1.5 + 0.2 * wave(2 * u)), 0, 1);
-                hue = heat * 0.74;
-                light = 0.08 + Math.pow(heat, 1.6);
+                hue = 0.15 + heat * 0.59;
+                light = 0.25 + Math.pow(heat, 1.4);
             }
             case HEARTS -> {
                 double gx = u * 4;
@@ -308,7 +312,7 @@ public final class GlintTexture extends DynamicTexture {
                 double b = v + 0.2 * wave(a - t * 0.4) + 0.08 * wave(3 * u - v + t * 0.6);
                 hue = 0.35 * wave(a) + 0.35 * wave(b) + t * 0.4;
                 double fold = 0.5 + 0.5 * wave(2 * a + b);
-                light = 0.18 + 0.4 * fold + 0.75 * Math.pow(0.5 + 0.5 * wave(3 * b + a), 9);
+                light = 0.28 + 0.5 * fold + 0.75 * Math.pow(0.5 + 0.5 * wave(3 * b + a), 9);
             }
             default -> {
                 double p = 0.5 + 0.5 * wave(2 * u + v + t);
