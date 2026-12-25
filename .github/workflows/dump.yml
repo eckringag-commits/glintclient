@@ -14,7 +14,6 @@ jobs:
       - run: gradle build -q
       - run: |
           CP=$(find ~/.gradle .gradle -name 'minecraft-*.jar' -path '*minecraftMaven*' | grep -v sources | tr '\n' ':')
-          for j in $(echo $CP | tr ':' ' '); do unzip -l $j | awk '{print $4}' | grep -i 'renderer/fog'; done
           d(){ echo "@@@ $*"; javap -cp "$CP" "$@" 2>&1; }
           d -p net.minecraft.client.renderer.fog.FogRenderer
           d net.minecraft.client.renderer.fog.FogData
