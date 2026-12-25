@@ -173,15 +173,15 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
             case "Magic Circle" -> {
                 double y = FEET - 0.03;
                 double r = 1.15 * size;
-                flat(pen, y, r, 0.05, 1, 0);
-                flat(pen, y, r * 0.88, 0.025, 1, 0.3);
-                flat(pen, y, r * 0.42, 0.03, 1, 0.6);
+                flat(pen, y, r, 0.09, 1, 0.35);
+                flat(pen, y, r * 0.86, 0.04, 1, 0.6);
+                flat(pen, y, r * 0.42, 0.05, 1, 0.8);
                 for (int s = 0; s < 2; s++) {
                     for (int i = 0; i < 3; i++) {
                         double a = TAU * (i / 3.0 + s / 6.0) + time * 0.4;
                         double b = a + TAU / 3;
                         line(pen, y - 0.005 * s, Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86,
-                                Math.cos(b) * r * 0.86, Math.sin(b) * r * 0.86, 0.03, auraColor(0.3 + 0.4 * s, 0.95));
+                                Math.cos(b) * r * 0.86, Math.sin(b) * r * 0.86, 0.05, auraColor(0.5 + 0.4 * s, 1));
                     }
                 }
                 for (int i = 0; i < 12; i++) {
@@ -227,14 +227,14 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
             for (int i = 0; i < count; i++) {
                 double a = TAU * (i + ring * 0.5) / count;
                 double flicker = 0.5 + 0.3 * Math.sin(time * 5 + i * 2.4 + ring) + 0.2 * Math.sin(time * 8.3 + i * 4.1);
-                double high = (1.1 + 1.0 * flicker + 0.35 * ring) * size;
-                double base = (0.62 - 0.14 * ring) * size;
+                double high = (1.2 + 1.2 * flicker + 0.4 * ring) * size;
+                double base = (0.95 - 0.2 * ring) * size;
                 double[][] left = new double[6][];
                 double[][] right = new double[6][];
                 for (int s = 0; s < 6; s++) {
                     double t = s / 5.0;
-                    double wide = 0.19 * size * Math.pow(1 - t, 0.8) * (1 + 0.6 * t);
-                    double r = base * (1 + 0.18 * Math.sin(Math.PI * t) - 0.55 * t);
+                    double wide = 0.25 * size * Math.pow(1 - t, 0.8) * (1 + 0.6 * t);
+                    double r = base * (1 + 0.18 * Math.sin(Math.PI * t) - 0.42 * t);
                     double sway = a + 0.14 * t * Math.sin(time * 4 + i + t * 3);
                     double x = Math.cos(sway) * r;
                     double z = Math.sin(sway) * r;
