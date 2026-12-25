@@ -296,7 +296,7 @@ public final class ClientTest implements FabricClientGameTest {
                 Module m = (Module) pictures[i][0];
                 nl.glintclient.Setting.Choice choice = (nl.glintclient.Setting.Choice) pictures[i][1];
                 String option = (String) pictures[i][2];
-                String before = choice.get();
+                String chosen = choice.get();
                 boolean enabled = m.enabled;
                 c.runOnClient(mc -> {
                     ((ClickGui) mc.screen).open(m);
@@ -307,7 +307,7 @@ public final class ClientTest implements FabricClientGameTest {
                 c.getInput().setCursorPos(spot[0], spot[1]);
                 c.waitTicks(m == Modules.CAPE || m == Modules.SKY ? 40 : 4);
                 c.takeScreenshot("picture-" + i);
-                check(choice.is(before) && m.enabled == enabled, "looking at " + option + " changed something");
+                check(choice.is(chosen) && m.enabled == enabled, "looking at " + option + " changed something");
                 c.runOnClient(mc -> choice.open = false);
             }
             System.out.println("[test] pictures in the menu");
