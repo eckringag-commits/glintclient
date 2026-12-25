@@ -156,7 +156,7 @@ public final class Preview {
 
         float zoom = 40;
         float up = 0.0625f;
-        if (m == Modules.WINGS) zoom = (float) Math.min(44, 58 / Math.max(1, Modules.wingSize.get() * Modules.wingWidth.get()));
+        if (m == Modules.WINGS) zoom = (float) Math.min(44, 47 / Math.max(1, Modules.wingSize.get() * Modules.wingWidth.get()));
         else if (m == Modules.AURA) zoom = (float) Math.min(44, 42 / Math.max(1, Modules.auraSize.get()));
         else if (m == Modules.HALO) {
             // Closer, on the head.

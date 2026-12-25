@@ -211,12 +211,12 @@ public final class Skies {
                 throw new IllegalStateException(e.getMessage(), e);
             }
             Painter painter = image == null ? painter(name) : null;
+            double yaw = painter != null && List.of("Galaxy", "Aurora", "Emerald Nebula", "Deep Space").contains(name) ? brightest(painter) : 0;
             for (int y = 0; y < size; y++) {
                 for (int x = 0; x < size; x++) {
                     int color;
                     if (image == null) {
-                        Vector3f d = new Vector3f(-1, (float) (1.05 - 1.1 * y / size), (float) (0.55 - 1.1 * x / size)).normalize();
-                        color = painter.color(d);
+                        color = painter.color(view((double) x / size, (double) y / size, yaw));
                     } else if (image.getWidth() * 2 == image.getHeight() * 3) {
                         // One of the sides around you.
                         int side = image.getWidth() / 3;
@@ -229,6 +229,28 @@ public final class Skies {
             }
             return out;
         });
+    }
+
+    private static Vector3f view(double x, double y, double yaw) {
+        return new Vector3f(-1, (float) (1.05 - 1.1 * y), (float) (0.55 - 1.1 * x)).normalize().rotateY((float) yaw);
+    }
+
+    /** The side of the sky where most is going on. */
+    private static double brightest(Painter painter) {
+        double best = -1;
+        double yaw = 0;
+        for (int i = 0; i < 12; i++) {
+            double light = 0;
+            for (int n = 0; n < 256; n++) {
+                int c = painter.color(view((n % 16 + 0.5) / 16, (n / 16 + 0.5) / 16, i * Math.PI / 6));
+                light += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+            }
+            if (light > best) {
+                best = light;
+                yaw = i * Math.PI / 6;
+            }
+        }
+        return yaw;
     }
 
     private static BufferedImage open(Source source) throws IOException {
