@@ -93,7 +93,7 @@ public final class GlintTexture extends DynamicTexture {
             new Style("Custom Rings", Pattern.RINGS, CUSTOM));
     private static final List<String> NAMES = STYLES.stream().map(Style::name).toList();
 
-    private static final int SIZE = 128;
+    private static final int SIZE = 256;
     private static final double TAU = Math.PI * 2;
     public static final Identifier ITEM =
             Identifier.withDefaultNamespace("textures/misc/enchanted_glint_item.png");
@@ -173,7 +173,7 @@ public final class GlintTexture extends DynamicTexture {
         double v = (double) y / SIZE * size;
         if (effect.equals("Glitch")) {
             int moment = (int) (t * 12);
-            if (hash(y / 6, moment) % 4 == 0) u += hash(y / 6, moment + 99) % 100 / 100.0;
+            if (hash(y / 24, moment) % 4 == 0) u += hash(y / 24, moment + 99) % 100 / 100.0;
         } else if (effect.equals("Twist")) {
             u += 0.25 * wave(v + t);
             v += 0.25 * wave((double) x / SIZE - t);
@@ -181,6 +181,13 @@ public final class GlintTexture extends DynamicTexture {
         double hue;
         double light;
         boolean white = false;
+        // An item only shows a small part of the texture, so small pictures have to repeat more often.
+        if (style.pattern == Pattern.HEX || style.pattern == Pattern.HEARTS || style.pattern == Pattern.CIRCUIT
+                || style.pattern == Pattern.BUBBLES) {
+            u *= 3;
+            v *= 3;
+            size *= 3;
+        }
         switch (style.pattern) {
             case PLASMA -> {
                 double s = wave(u + t) + wave(2 * v - t) + wave(u + v + t * 0.7) + wave(2 * v + 0.2 * wave(u));
@@ -200,7 +207,7 @@ public final class GlintTexture extends DynamicTexture {
             case STARS -> {
                 hue = 0.25 * wave(u + t * 0.5) + 0.25 * wave(v - t * 0.3) + 0.5;
                 light = 0.35 + 0.25 * wave(u + v + t * 0.5);
-                int hash = hash(x / 2, y / 2);
+                int hash = hash(x / 4, y / 4);
                 if (hash % 53 == 0) {
                     double twinkle = 0.5 + 0.5 * wave(t * 2 + hash % 97 / 97.0);
                     white = twinkle > 0.4;
@@ -319,7 +326,7 @@ public final class GlintTexture extends DynamicTexture {
             case "Strobe" -> light *= beat < 0.5 ? 1 : 0.1;
             case "Color Cycle" -> hue = hue * 0.15 + t;
             case "Sparkle" -> {
-                if (hash(x / 2 + (int) (t * 10) * 131, y / 2) % 90 == 0) {
+                if (hash(x / 4 + (int) (t * 10) * 131, y / 4) % 90 == 0) {
                     white = true;
                     light = 1;
                 }

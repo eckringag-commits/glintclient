@@ -709,12 +709,21 @@ public final class ClientTest implements FabricClientGameTest {
         c.takeScreenshot("glide-dive");
         System.out.println("[test] wings in a dive " + dive);
         server.runCommand("tp @a " + home[0] + " " + home[1] + " " + home[2] + " 0 0");
-        c.runOnClient(mc -> mc.player.getAbilities().flying = true);
+        server.runCommand("execute as @a at @s run tp @s ~ ~6 ~");
+        c.waitTicks(3);
+        c.runOnClient(mc -> {
+            mc.player.stopFallFlying();
+            mc.player.getAbilities().flying = true;
+            mc.player.onUpdateAbilities();
+        });
         for (String style : new String[] {"Angel", "Dragon", "Butterfly", "Rainbow"}) {
             c.runOnClient(mc -> Modules.wingStyle.set(style));
             c.waitTicks(15);
             c.takeScreenshot("hover-" + style);
         }
+        c.runOnClient(mc -> mc.player.getAbilities().flying = false);
+        server.runCommand("tp @a " + home[0] + " " + home[1] + " " + home[2] + " 0 0");
+        c.waitTicks(5);
         server.runCommand("gamemode survival @a");
         server.runCommand("execute as @a at @s run summon minecraft:pig ^-1.5 ^ ^4 {NoAI:1b}");
         server.runCommand("execute as @a at @s run summon minecraft:zombie ^1.5 ^ ^4 {NoAI:1b}");

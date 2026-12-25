@@ -111,9 +111,9 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
         boolean clear = mesh.style.equals("Ice") || mesh.style.equals("Crystal") || mesh.style.equals("Butterfly");
         RenderType type = clear ? RenderTypes.entityTranslucent(TEXTURE) : RenderTypes.entityCutoutNoCull(TEXTURE);
         int glow = mesh.glows() ? FULL : light;
-        out.submitCustomGeometry(stack, type, (pose, vc) -> mesh.draw(new Pen(pose, vc, glow)));
+        out.submitCustomGeometry(stack, type, (pose, vc) -> mesh.draw(pose, vc, glow));
         if (Modules.wingGlint.on && (state.chestEquipment.hasFoil() || Modules.glintAll.on)) {
-            out.order(1).submitCustomGeometry(stack, RenderTypes.entityGlint(), (pose, vc) -> mesh.draw(new Pen(pose, vc, glow)));
+            out.order(1).submitCustomGeometry(stack, RenderTypes.entityGlint(), (pose, vc) -> mesh.draw(pose, vc, glow));
         }
         stack.popPose();
     }
@@ -136,7 +136,7 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
     }
 
     /** Writes flat faces with a normal, so the light of the world falls on them. */
-    private record Pen(PoseStack.Pose pose, VertexConsumer out, int light) {
+    private record Pen(PoseStack.Pose pose, VertexConsumer out, int light, boolean mirrored) {
         /** Four points of x, y, z. */
         void face(double[] a, double[] b, double[] c, double[] d, int ca, int cb, float u0, float u1, float v0, float v1) {
             double ux = c[0] - a[0];
@@ -158,6 +158,14 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
             float fx = (float) (nx / n);
             float fy = (float) (ny / n);
             float fz = (float) (nz / n);
+            // Minecraft turns the light around on the back of a face, and one wing is the mirror image of the other.
+            if (mirrored) {
+                point(d, cb, u0, v1, fx, fy, fz);
+                point(c, cb, u1, v1, fx, fy, fz);
+                point(b, ca, u1, v0, fx, fy, fz);
+                point(a, ca, u0, v0, fx, fy, fz);
+                return;
+            }
             point(a, ca, u0, v0, fx, fy, fz);
             point(b, ca, u1, v0, fx, fy, fz);
             point(c, cb, u1, v1, fx, fy, fz);
@@ -203,9 +211,9 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
             };
         }
 
-        void draw(Pen pen) {
-            this.pen = pen;
+        void draw(PoseStack.Pose pose, VertexConsumer out, int light) {
             for (side = -1; side <= 1; side += 2) {
+                pen = new Pen(pose, out, light, side < 0);
                 double angle = Mth.lerp(spread, 1.25, 0.22) + raise + beat + side * lean;
                 sin = Math.sin(angle);
                 cos = Math.cos(angle);
