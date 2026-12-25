@@ -310,15 +310,20 @@ public final class ClientTest implements FabricClientGameTest {
         // A world with structures: the answer has to match Minecraft's own command.
         try (TestSingleplayerContext world = c.worldBuilder().adjustSettings(s -> s.setGenerateStructures(true)).create()) {
             world.getClientWorld().waitForChunksDownload();
-            where(c, world, "structure world");
-            world.getServer().runCommand("execute at @p in minecraft:the_nether run locate structure minecraft:fortress");
-            c.runOnClient(mc -> nl.glintclient.Fortress.locate());
-            c.waitFor(mc -> fortressHere() != null, 1200);
-            c.runOnClient(mc -> {
-                Waypoints.Waypoint w = fortressHere();
-                System.out.println("[test] located fortress at " + w.x + " " + w.z + " in " + w.dimension);
-                check(w.dimension.equals("minecraft:the_nether"), "dimension");
-            });
+            for (String at : new String[] {"0 -60 0", "8000 -60 8000", "-20000 -60 3000", "0 -60 0"}) {
+                world.getServer().runCommand("tp @a " + at);
+                c.waitTicks(40);
+                where(c, world, "fortress search");
+                c.runOnClient(mc -> Waypoints.ALL.clear());
+                world.getServer().runCommand("execute at @p in minecraft:the_nether run locate structure minecraft:fortress");
+                c.runOnClient(mc -> nl.glintclient.Fortress.locate());
+                c.waitFor(mc -> fortressHere() != null, 1200);
+                c.runOnClient(mc -> {
+                    Waypoints.Waypoint w = fortressHere();
+                    System.out.println("[test] located fortress at " + w.x + " " + w.z + " in " + w.dimension);
+                    check(w.dimension.equals("minecraft:the_nether"), "dimension");
+                });
+            }
         }
         System.out.println("[test] everything passed");
     }
