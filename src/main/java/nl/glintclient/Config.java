@@ -28,6 +28,12 @@ public final class Config {
             warn("settings.json", e);
         }
         try {
+            JsonObject root = read("search.json");
+            if (root != null) NetherSearch.load(root);
+        } catch (RuntimeException e) {
+            warn("search.json", e);
+        }
+        try {
             JsonObject root = read("waypoints.json");
             if (root != null) {
                 for (JsonElement e : root.getAsJsonArray("waypoints")) {
@@ -40,6 +46,10 @@ public final class Config {
         } catch (RuntimeException e) {
             warn("waypoints.json", e);
         }
+    }
+
+    public static void saveSearch() {
+        write("search.json", NetherSearch.save());
     }
 
     private static void loadSettings(JsonObject root) {

@@ -343,13 +343,23 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitTicks(20);
         c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:the_nether") && mc.screen == null, 1200);
         long before = fortresses(c);
-        c.runOnClient(mc -> Modules.FORTRESS.enabled = true);
+        c.runOnClient(mc -> {
+            Modules.FORTRESS.enabled = true;
+            Modules.NETHER_SEARCH.enabled = true;
+        });
         c.waitTicks(200);
+        c.takeScreenshot("search");
+        boolean secret = c.computeOnClient(mc -> !nl.glintclient.NetherSearch.isDone(3020, 3034));
+        System.out.println("[test] haze ends at " + nl.glintclient.Fortress.fogEnd + ", square still open " + secret
+                + ", target " + c.computeOnClient(mc -> Waypoints.target == null ? null : Waypoints.target.name + " " + Waypoints.target.x + " " + Waypoints.target.z));
+        check(secret, "the search gave away a hidden fortress");
         check(fortresses(c) == before, "a hidden fortress was given away");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3031 3022 94 3031 minecraft:air");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3032 3022 94 3032 minecraft:air");
-        c.waitTicks(200);
+        int took = c.waitFor(mc -> fortressHere() != null, 200);
+        System.out.println("[test] recognised after " + took + " ticks");
         c.takeScreenshot("fortress");
+        check(c.computeOnClient(mc -> nl.glintclient.NetherSearch.isDone(3020, 3034)), "square is done after finding");
         long after = fortresses(c);
         System.out.println("[test] fortress waypoints before " + before + ", after opening the wall " + after);
         check(after == before + 1, "a visible fortress was not found");
@@ -363,7 +373,26 @@ public final class ClientTest implements FabricClientGameTest {
         int afterVisit = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
         System.out.println("[test] on Xaero's map " + onMap + ", after arriving " + afterVisit + ", own waypoints " + fortresses(c));
         check(onMap == 1 && afterVisit == 0 && fortresses(c) == before, "waypoint on the map");
-        c.runOnClient(mc -> Modules.FORTRESS.enabled = false);
+        // On to the next square: walk into its middle and it has to be done.
+        double[] goal = c.computeOnClient(mc -> new double[] {Waypoints.target.x, Waypoints.target.z});
+        System.out.println("[test] next square " + goal[0] + " " + goal[1]);
+        server.runCommand("gamemode spectator @a");
+        server.runCommand("execute in minecraft:the_nether run tp @a " + goal[0] + " 90 " + goal[1]);
+        c.waitTicks(60);
+        c.runOnClient(mc -> {
+            check(nl.glintclient.NetherSearch.isDone(goal[0], goal[1]), "middle of a square");
+            check(Waypoints.target != null && Waypoints.target.x != goal[0], "a new goal");
+            Modules.CLEAR_VIEW.enabled = true;
+        });
+        c.waitTicks(40);
+        System.out.println("[test] haze without fog ends at " + nl.glintclient.Fortress.fogEnd);
+        check(nl.glintclient.Fortress.fogEnd > 1000, "clear view");
+        c.takeScreenshot("search-next");
+        c.runOnClient(mc -> {
+            Modules.FORTRESS.enabled = false;
+            Modules.NETHER_SEARCH.enabled = false;
+            Modules.CLEAR_VIEW.enabled = false;
+        });
         server.runCommand("execute in minecraft:overworld run tp @a 0.5 -60 0.5 0 0");
         c.waitTicks(20);
         c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:overworld") && mc.screen == null, 1200);

@@ -1,13 +1,16 @@
 package nl.glintclient;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
@@ -16,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -32,10 +36,20 @@ public final class Fortress {
     private static final String NETHER = "minecraft:the_nether";
     /** Fewer bricks than this in a chunk is more likely something a player built. */
     private static final int BRICKS = 40;
-    private static final int SAMPLES = 60;
+    private static final int SAMPLES = 160;
+    /** Sight lines per tick; a few hundred cost almost nothing. */
+    private static final int LOOKS = 240;
 
-    /** Some brick positions per chunk. They stay in here until one of them is in sight. */
-    private static final Map<Long, List<BlockPos>> CANDIDATES = new HashMap<>();
+    private record Candidate(boolean bastion, List<BlockPos> bricks) {
+    }
+
+    /** Bricks per chunk that touch air. They stay in here until one of them is in sight. */
+    private static final Map<Long, Candidate> CANDIDATES = new HashMap<>();
+    /** Chunks that just arrived; these are looked at first. */
+    private static final ArrayDeque<Long> FRESH = new ArrayDeque<>();
+    private static final Random RANDOM = new Random();
+    /** How far you can see through the haze, as the game last drew it. */
+    public static volatile float fogEnd = 96;
     private static Level level;
     private static int cursor;
     private static int ticks;
@@ -98,72 +112,104 @@ public final class Fortress {
         }
         ticks++;
         LocalPlayer p = mc.player;
-        if (!Modules.FORTRESS.enabled || p == null || !Waypoints.dimension().equals(NETHER)) {
+        if (!Modules.FORTRESS.enabled && !Modules.NETHER_SEARCH.enabled || p == null || !Waypoints.dimension().equals(NETHER)) {
             CANDIDATES.clear();
+            level = null;
             return;
-        }
-        if (level != mc.level) {
-            level = mc.level;
-            CANDIDATES.clear();
         }
         int cx = p.getBlockX() >> 4;
         int cz = p.getBlockZ() >> 4;
-        int radius = Math.min(mc.options.getEffectiveRenderDistance(), 10);
+        int radius = Math.min(mc.options.getEffectiveRenderDistance(), 32);
         int side = radius * 2 + 1;
-        for (int i = 0; i < 4; i++) {
+        if (level != mc.level) {
+            level = mc.level;
+            CANDIDATES.clear();
+            FRESH.clear();
+            for (int i = 0; i < side * side; i++) FRESH.add(ChunkPos.asLong(cx + i % side - radius, cz + i / side - radius));
+        }
+        for (int i = 0; i < 24 && !FRESH.isEmpty(); i++) {
+            long key = FRESH.poll();
+            scan(ChunkPos.getX(key), ChunkPos.getZ(key));
+        }
+        // Slowly round again, for walls that were broken open.
+        for (int i = 0; i < 2; i++) {
             cursor = (cursor + 1) % (side * side);
             scan(cx + cursor % side - radius, cz + cursor / side - radius);
         }
-        if (ticks % 10 == 0) {
+        if (ticks % 40 == 0) {
             CANDIDATES.keySet().removeIf(k -> Math.abs(ChunkPos.getX(k) - cx) > radius || Math.abs(ChunkPos.getZ(k) - cz) > radius);
-            look(p, radius * 16);
         }
+        // Not further than the haze lets you see.
+        look(p, Math.min(radius * 16, fogEnd * 0.95), Math.cos(Math.toRadians(Math.min(mc.options.fov().get() * 0.75, 80))));
+    }
+
+    public static void chunkLoaded(LevelChunk chunk) {
+        if (level != null && chunk.getLevel() == level) FRESH.add(chunk.getPos().toLong());
     }
 
     private static void scan(int cx, int cz) {
         long key = ChunkPos.asLong(cx, cz);
         if (!level.getChunkSource().hasChunk(cx, cz)) return;
         LevelChunk chunk = level.getChunk(cx, cz);
-        List<BlockPos> bricks = new ArrayList<>();
+        Candidate found = bricks(chunk, Blocks.NETHER_BRICKS, false);
+        if (found == null) found = bricks(chunk, Blocks.POLISHED_BLACKSTONE_BRICKS, true);
+        if (found == null) CANDIDATES.remove(key);
+        else CANDIDATES.put(key, found);
+    }
+
+    private static Candidate bricks(LevelChunk chunk, Block block, boolean bastion) {
+        List<BlockPos> open = new ArrayList<>();
+        int count = 0;
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
-            if (sections[i].hasOnlyAir() || !sections[i].maybeHas(s -> s.is(Blocks.NETHER_BRICKS))) continue;
+            if (sections[i].hasOnlyAir() || !sections[i].maybeHas(s -> s.is(block))) continue;
             int bottom = chunk.getSectionYFromSectionIndex(i) << 4;
             for (int n = 0; n < 4096; n++) {
-                if (sections[i].getBlockState(n & 15, n >> 8, n >> 4 & 15).is(Blocks.NETHER_BRICKS)) {
-                    bricks.add(new BlockPos((cx << 4) + (n & 15), bottom + (n >> 8), (cz << 4) + (n >> 4 & 15)));
+                if (!sections[i].getBlockState(n & 15, n >> 8, n >> 4 & 15).is(block)) continue;
+                count++;
+                BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + (n & 15), bottom + (n >> 8),
+                        chunk.getPos().getMinBlockZ() + (n >> 4 & 15));
+                // Bricks inside a wall can never be in sight.
+                for (Direction d : Direction.values()) {
+                    if (level.getBlockState(pos.relative(d)).isAir()) {
+                        open.add(pos);
+                        break;
+                    }
                 }
             }
         }
-        if (bricks.size() < BRICKS) {
-            CANDIDATES.remove(key);
-            return;
-        }
-        List<BlockPos> some = new ArrayList<>();
-        // A different set every time, so a fortress that is only partly visible is found as well.
-        java.util.Collections.shuffle(bricks);
-        for (int i = 0; i < Math.min(SAMPLES, bricks.size()); i++) some.add(bricks.get(i));
-        CANDIDATES.put(key, some);
+        if (count < BRICKS || open.isEmpty()) return null;
+        java.util.Collections.shuffle(open, RANDOM);
+        return new Candidate(bastion, List.copyOf(open.subList(0, Math.min(SAMPLES, open.size()))));
     }
 
     /** Checks whether one of the bricks is on your screen with nothing in between. */
-    private static void look(LocalPlayer p, double range) {
+    private static void look(LocalPlayer p, double range, double edge) {
+        List<Candidate> open = new ArrayList<>();
+        for (Candidate c : CANDIDATES.values()) {
+            BlockPos first = c.bricks.get(0);
+            if (c.bastion ? !Modules.NETHER_SEARCH.enabled || NetherSearch.isDone(first.getX(), first.getZ())
+                    : known(first.getX(), first.getZ())) continue;
+            open.add(c);
+        }
+        if (open.isEmpty()) return;
         Vec3 eye = p.getEyePosition();
         Vec3 view = p.getViewVector(1);
-        for (List<BlockPos> bricks : CANDIDATES.values()) {
-            BlockPos first = bricks.get(0);
-            if (known(first.getX(), first.getZ())) continue;
-            for (BlockPos pos : bricks) {
-                Vec3 to = Vec3.atCenterOf(pos).subtract(eye);
-                double distance = to.length();
-                if (distance > range || distance > 1 && to.dot(view) / distance < 0.7) continue;
-                BlockHitResult hit = level.clip(new ClipContext(eye, Vec3.atCenterOf(pos), ClipContext.Block.VISUAL,
-                        ClipContext.Fluid.ANY, p));
-                if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)) {
-                    save(pos.getX(), pos.getY(), pos.getZ());
-                    return;
-                }
+        for (int i = 0; i < LOOKS; i++) {
+            Candidate c = open.get(i % open.size());
+            BlockPos pos = c.bricks.get(RANDOM.nextInt(c.bricks.size()));
+            Vec3 to = Vec3.atCenterOf(pos).subtract(eye);
+            double distance = to.length();
+            if (distance > range || distance > 1 && to.dot(view) / distance < edge) continue;
+            BlockHitResult hit = level.clip(new ClipContext(eye, Vec3.atCenterOf(pos), ClipContext.Block.VISUAL,
+                    ClipContext.Fluid.ANY, p));
+            if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(pos)) continue;
+            NetherSearch.found(pos.getX(), pos.getZ());
+            if (!c.bastion) {
+                p.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.4f);
+                save(pos.getX(), pos.getY(), pos.getZ());
             }
+            return;
         }
     }
 

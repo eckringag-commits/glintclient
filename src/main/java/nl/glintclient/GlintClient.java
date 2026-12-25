@@ -2,6 +2,7 @@ package nl.glintclient;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -48,6 +49,7 @@ public final class GlintClient implements ClientModInitializer {
             Freecam.tick(mc);
             Sandbox.tick(mc);
             Fortress.tick(mc);
+            NetherSearch.tick(mc);
             FlyTo.tick(mc);
             BlockEsp.tick(mc);
             GlintTexture.tick(mc);
@@ -58,6 +60,7 @@ public final class GlintClient implements ClientModInitializer {
             Shorts.tick(mc);
             Sounds.tick(mc);
         });
+        ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> Fortress.chunkLoaded(chunk));
         ServerTickEvents.END_SERVER_TICK.register(Sandbox::serverTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
             Spotify.BRIDGE.stop();

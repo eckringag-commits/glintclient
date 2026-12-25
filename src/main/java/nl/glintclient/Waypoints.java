@@ -149,7 +149,7 @@ public final class Waypoints {
             }
         }
         // A one-time trip is not in the list.
-        if (target != null && FlyTo.goal() == null && target.dimension.equals(dimension()) && me.distanceTo(target.pos()) < 3) {
+        if (target != null && !target.name.equals("Search here") && FlyTo.goal() == null && target.dimension.equals(dimension()) && me.distanceTo(target.pos()) < 3) {
             message("You arrived at " + target.name);
             target = null;
         }

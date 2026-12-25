@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "glintclient",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "name": "Glint Client",
   "description": "Custom glints, skies, trails, cosmetics, waypoints and more.",
   "environment": "client",

@@ -49,6 +49,9 @@ public final class Modules {
 
     public static final Module FULLBRIGHT = new Module("Visuals", "Fullbright", false, "No more dark places.");
 
+    public static final Module CLEAR_VIEW = new Module("Visuals", "ClearView", false,
+            "No haze in the air, so you see as far as your render distance. Great in the Nether.");
+
     // Cosmetics
     public static final Choice trailStyle = new Choice("Style", "Rainbow Ribbon", Trails::names);
     public static final Slider trailLength = new Slider("Ribbon length", 0.5, 8, 0.5, 2, "s");
@@ -164,6 +167,12 @@ public final class Modules {
             "Singleplayer: finds the nearest fortress. On servers: marks a fortress as soon as you see it.",
             new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide, fortressMap);
 
+    public static final Toggle searchArrow = new Toggle("Arrow to the next part", true);
+    public static final Toggle searchMap = new Toggle("Small map", true);
+    public static final Module NETHER_SEARCH = new Module("World", "NetherSearch", false,
+            "Remembers which parts of the Nether you have searched and leads you to the nearest new one.",
+            searchArrow, searchMap, new Action("Start again on this server", NetherSearch::reset));
+
     // Sandbox: only in your own world, see Access
     public static final Module FLY = new Module("Sandbox", "Fly", false,
             "Creative flight in survival: press jump twice. Singleplayer only.");
@@ -193,7 +202,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, TRAIL, HALO, WINGS,
-            WAYPOINTS, FORTRESS, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, CLEAR_VIEW, TRAIL, HALO, WINGS,
+            WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, THEME, SPOTIFY, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }
