@@ -294,7 +294,7 @@ public final class ClientTest implements FabricClientGameTest {
                     {Modules.HAZE, Modules.hazeColor, "Pink"}, {Modules.LAMPS, Modules.lampStyle, "Modern"},
                     {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"},
                     {Modules.KNIFE, Modules.knifeStyle, "Hunter"}, {Modules.KNIFE, Modules.knifeFinish, "Galaxy"},
-                    {Modules.SKIN_3D, Modules.skinWho, "Only me"}, {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
+                    {Modules.SKIN_3D, Modules.skinWho, "Only me"}, {Modules.SKINS, Modules.skinStyle, "Shadow King"}, {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
             for (int i = 0; i < pictures.length; i++) {
                 Module m = (Module) pictures[i][0];
                 nl.glintclient.Setting.Choice choice = (nl.glintclient.Setting.Choice) pictures[i][1];
@@ -765,6 +765,50 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitTicks(4);
         c.takeScreenshot("skin-inventory");
         c.setScreen(() -> null);
+
+        // Other skins, among them one from the folder with an odd size.
+        c.runOnClient(mc -> {
+            try {
+                Files.createDirectories(nl.glintclient.Skins.folder());
+                ImageIO.write(new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB), "png", nl.glintclient.Skins.folder().resolve("Too Old.png").toFile());
+                BufferedImage plain = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+                for (int i = 0; i < 4096; i++) plain.setRGB(i % 64, i / 64, 0xFF30A0FF);
+                ImageIO.write(plain, "png", nl.glintclient.Skins.folder().resolve("My Skin.png").toFile());
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            nl.glintclient.Skins.scan();
+            check(nl.glintclient.Skins.names().containsAll(java.util.List.of("My Skin", "Too Old", "Neon Ninja")), "skins " + nl.glintclient.Skins.names());
+            var before = mc.player.getSkin().body();
+            Modules.SKINS.enabled = true;
+            Modules.skinStyle.set("Too Old");
+            check(mc.player.getSkin().body().equals(before), "a wrong skin is used");
+            Modules.skinStyle.set("My Skin");
+            check(!mc.player.getSkin().body().equals(before), "own skin");
+            Modules.CAPE.enabled = false;
+            Modules.KNIFE.enabled = true;
+            Modules.knifeStyle.set("Karambit");
+            Modules.SKIN_3D.enabled = true;
+            mc.player.setXRot(8);
+        });
+        for (String skin : nl.glintclient.Skins.names()) {
+            if (skin.equals("Too Old")) continue;
+            c.runOnClient(mc -> {
+                Modules.skinStyle.set(skin);
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                mc.player.yBodyRot = mc.player.yBodyRotO = 35;
+            });
+            c.waitTicks(2);
+            c.takeScreenshot("wear-" + skin.replace(" ", ""));
+            c.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            c.waitTicks(2);
+            c.takeScreenshot("wear-" + skin.replace(" ", "") + "-back");
+        }
+        System.out.println("[test] skins " + nl.glintclient.Skins.names());
+        c.runOnClient(mc -> {
+            check(mc.player.getSkin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM, "slim arms");
+            Modules.SKINS.enabled = false;
+        });
 
         // Words made up for this test.
         c.runOnClient(mc -> {

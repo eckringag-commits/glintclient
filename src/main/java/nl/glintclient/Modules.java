@@ -103,6 +103,12 @@ public final class Modules {
             knifeStyle, knifeFinish, knifeTricks, knifeInspect, knifeSize, knifeAxes, knifeGlow, knifeHueA, knifeHueB);
 
     // Cosmetics
+    public static final Choice skinStyle = new Choice("Skin", "Neon Ninja", Skins::names);
+    public static final Choice skinArms = new Choice("Arms", "Automatic", "Wide", "Slim");
+    public static final Module SKINS = new Module("Cosmetics", "Skins", false,
+            "Wear another skin. Only you see it. Your own skins: png files of 64x64 in the folder.",
+            skinStyle, skinArms, new Action("Open folder", Skins::openFolder), new Action("Refresh list", Skins::scan));
+
     public static final Choice skinWho = new Choice("For", "Everyone", "Only me");
     public static final Slider skinDepth = new Slider("Thickness", 0.4, 2, 0.1, 1, "");
     public static final Toggle skinHat = new Toggle("Hair and hat", true);
@@ -335,7 +341,7 @@ public final class Modules {
     public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
-    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, CAPE,
+    public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKINS, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, CAPE,
             WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, NOTICES, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }

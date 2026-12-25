@@ -52,6 +52,7 @@ public final class Preview {
                 ? Modules.auraCircle : Modules.auraStyle;
         if (m == Modules.JUMP) return hoverChoice == Modules.jumpColor ? Modules.jumpColor : Modules.jumpStyle;
         if (m == Modules.KNIFE) return hoverChoice == Modules.knifeFinish ? Modules.knifeFinish : Modules.knifeStyle;
+        if (m == Modules.SKINS) return Modules.skinStyle;
         if (m == Modules.SKIN_3D) return Modules.skinWho;
         if (m == Modules.SKY) return Modules.skyStyle;
         if (m == Modules.HAZE) return Modules.hazeColor;
@@ -161,7 +162,8 @@ public final class Preview {
         s.boundingBoxWidth /= s.scale;
         s.boundingBoxHeight = 1.8f;
         s.scale = 1;
-        if (m == Modules.SKIN_3D && !m.enabled) Skin3D.prepare(s, true);
+        // In 3D as well, because that is how these look best.
+        if ((m == Modules.SKIN_3D || m == Modules.SKINS) && !Modules.SKIN_3D.enabled) Skin3D.prepare(s, true);
         boolean circle = m == Modules.JUMP || m == Modules.AURA && (hoverChoice == Modules.auraCircle
                 || option(Modules.auraStyle).equals("Magic Circle"));
         double time = Colors.time();
@@ -176,6 +178,7 @@ public final class Preview {
             cape = Capes.get(option(Modules.capeStyle));
             ready = cape != null;
         }
+        if (m == Modules.SKINS) skin = Skins.dress(skin, option(Modules.skinStyle));
         s.skin = new PlayerSkin(skin.body(), cape, null, skin.model(), skin.secure());
         s.showCape = true;
 
@@ -191,7 +194,7 @@ public final class Preview {
             // Closer, on the head.
             zoom = (float) (78 / Math.max(1, Modules.haloSize.get()));
             up = 0.72f;
-        } else if (m == Modules.SKIN_3D) {
+        } else if (m == Modules.SKIN_3D || m == Modules.SKINS) {
             zoom = 56;
             up = 0;
         } else {

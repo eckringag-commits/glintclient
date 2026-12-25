@@ -27,6 +27,7 @@ public final class GlintClient implements ClientModInitializer {
         Skies.scan();
         Sounds.scan();
         Capes.scan();
+        Skins.scan();
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("glintclient", "main"));
