@@ -1,25 +1,18 @@
 package nl.glintclient;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.function.DoubleUnaryOperator;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
 
 /** The 3D halo above your head and the glow around you. Only for looks, and only you can see them. */
 public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
-    private static final Identifier WHITE = Identifier.fromNamespaceAndPath("glintclient", "white");
     private static final double TAU = Math.PI * 2;
     /** The ground, in the space of the player model: y goes down and 1.5 is under your feet. */
     private static final double FEET = 1.5;
-    private static boolean loaded;
 
     private interface Tint {
         int at(double t);
@@ -36,20 +29,13 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
     @Override
     public void submit(PoseStack stack, SubmitNodeCollector out, int light, AvatarRenderState state, float yRot, float xRot) {
         if (!solidHalo() && !Modules.AURA.enabled || state.isInvisible || !Wings.own(state)) return;
-        if (!loaded) {
-            loaded = true;
-            NativeImage image = new NativeImage(4, 4, false);
-            for (int i = 0; i < 16; i++) image.setPixel(i % 4, i / 4, -1);
-            Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(() -> "glintclient_white", image));
-        }
-        var type = RenderTypes.entityTranslucentEmissive(WHITE);
         if (Modules.AURA.enabled) {
-            out.submitCustomGeometry(stack, type, (pose, vc) -> aura(new Wings.Pen(pose, vc, Wings.FULL, false)));
+            out.submitCustomGeometry(stack, WorldRender.glow(false), (pose, vc) -> aura(new Wings.Pen(pose, vc, Wings.FULL, false)));
         }
         if (solidHalo()) {
             stack.pushPose();
             getParentModel().head.translateAndRotate(stack);
-            out.submitCustomGeometry(stack, type, (pose, vc) -> halo(new Wings.Pen(pose, vc, Wings.FULL, false)));
+            out.submitCustomGeometry(stack, WorldRender.glow(true), (pose, vc) -> halo(new Wings.Pen(pose, vc, Wings.FULL, false)));
             stack.popPose();
         }
     }
@@ -257,8 +243,8 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
                     right[s] = new double[] {x + Math.sin(sway) * wide, y, z - Math.cos(sway) * wide};
                 }
                 for (int s = 0; s < 5; s++) {
-                    pen.face(left[s], right[s], right[s + 1], left[s + 1], auraColor(s / 5.0, 0.55 * (1 - s / 5.0)),
-                            auraColor((s + 1) / 5.0, 0.55 * (1 - (s + 1) / 5.0)), 0, 1, 0, 1);
+                    pen.face(left[s], right[s], right[s + 1], left[s + 1], auraColor(s / 5.0, 0.85 * (1 - s / 5.0)),
+                            auraColor((s + 1) / 5.0, 0.85 * (1 - (s + 1) / 5.0)), 0, 1, 0, 1);
                 }
             }
         }

@@ -34,6 +34,29 @@ public final class WorldRender {
             .withCull(false)
             .build();
     private static RenderType seeThrough;
+    private static final RenderType[] GLOW = new RenderType[2];
+
+    /** Pure colors without shadows, so things look like light. Walls and players in front still hide them. */
+    static RenderType glow(boolean solid) {
+        int i = solid ? 1 : 0;
+        if (GLOW[i] == null) {
+            RenderPipeline pipeline = RenderPipeline.builder()
+                    .withLocation(Identifier.fromNamespaceAndPath("glintclient", "pipeline/glow" + i))
+                    .withVertexShader("core/position_color")
+                    .withFragmentShader("core/position_color")
+                    .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                    .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+                    .withDepthWrite(solid)
+                    .withCull(false)
+                    .build();
+            GLOW[i] = RenderTypeAccessor.glintclient$create("glintclient_glow" + i,
+                    RenderSetup.builder(pipeline).createRenderSetup());
+        }
+        return GLOW[i];
+    }
 
     public static void render(WorldRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
