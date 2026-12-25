@@ -353,6 +353,16 @@ public final class ClientTest implements FabricClientGameTest {
         long after = fortresses(c);
         System.out.println("[test] fortress waypoints before " + before + ", after opening the wall " + after);
         check(after == before + 1, "a visible fortress was not found");
+        c.waitTicks(60);
+        Waypoints.Waypoint found = c.computeOnClient(mc -> fortressHere());
+        int onMap = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
+        c.takeScreenshot("fortress-map");
+        // Walk up to it: gone from both, and it does not come back while still in sight.
+        server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3018.5 0 0");
+        c.waitTicks(200);
+        int afterVisit = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
+        System.out.println("[test] on Xaero's map " + onMap + ", after arriving " + afterVisit + ", own waypoints " + fortresses(c));
+        check(onMap == 1 && afterVisit == 0 && fortresses(c) == before, "waypoint on the map");
         c.runOnClient(mc -> Modules.FORTRESS.enabled = false);
         server.runCommand("execute in minecraft:overworld run tp @a 0.5 -60 0.5 0 0");
         c.waitTicks(20);

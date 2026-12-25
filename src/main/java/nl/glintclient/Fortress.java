@@ -87,6 +87,16 @@ public final class Fortress {
             located = null;
             save(result.getX(), 64, result.getZ());
         }
+        // Xaero's keeps a list per dimension, so this waits until you are in the Nether.
+        if (Modules.fortressMap.on && mc.player != null && ticks % 20 == 0 && XaeroMap.available()) {
+            for (Waypoints.Waypoint w : Waypoints.here()) {
+                if (w.name.equals("Fortress") && !w.onMap && XaeroMap.add(w)) {
+                    w.onMap = true;
+                    Config.saveWaypoints();
+                }
+            }
+        }
+        ticks++;
         LocalPlayer p = mc.player;
         if (!Modules.FORTRESS.enabled || p == null || !Waypoints.dimension().equals(NETHER)) {
             CANDIDATES.clear();
@@ -104,7 +114,7 @@ public final class Fortress {
             cursor = (cursor + 1) % (side * side);
             scan(cx + cursor % side - radius, cz + cursor / side - radius);
         }
-        if (ticks++ % 10 == 0) {
+        if (ticks % 10 == 0) {
             CANDIDATES.keySet().removeIf(k -> Math.abs(ChunkPos.getX(k) - cx) > radius || Math.abs(ChunkPos.getZ(k) - cz) > radius);
             look(p, radius * 16);
         }
@@ -157,19 +167,18 @@ public final class Fortress {
         }
     }
 
+    private static boolean near(Waypoints.Waypoint w, double x, double z) {
+        return w.name.equals("Fortress") && w.world.equals(Waypoints.world()) && w.dimension.equals(NETHER)
+                && Math.hypot(w.x - x, w.z - z) < 160;
+    }
+
     private static boolean known(double x, double z) {
-        String world = Waypoints.world();
-        return Waypoints.ALL.stream().anyMatch(w -> w.name.startsWith("Fortress") && w.world.equals(world)
-                && w.dimension.equals(NETHER) && Math.hypot(w.x - x, w.z - z) < 160);
+        return Waypoints.ALL.stream().anyMatch(w -> near(w, x, z)) || Waypoints.VISITED.stream().anyMatch(w -> near(w, x, z));
     }
 
     private static void save(double x, double y, double z) {
-        Waypoints.Waypoint w;
-        if (known(x, z)) {
-            String world = Waypoints.world();
-            w = Waypoints.ALL.stream().filter(o -> o.name.startsWith("Fortress") && o.world.equals(world)
-                    && Math.hypot(o.x - x, o.z - z) < 160).findFirst().orElseThrow();
-        } else {
+        Waypoints.Waypoint w = Waypoints.ALL.stream().filter(o -> near(o, x, z)).findFirst().orElse(null);
+        if (w == null) {
             w = Waypoints.add("Fortress", x, y, z);
             w.dimension = NETHER;
             w.color = 0xD04030;

@@ -76,13 +76,14 @@ public final class Modules {
     public static final Toggle wpPath = new Toggle("Arrows on the ground", true);
     public static final Toggle wpDeath = new Toggle("Save death location", true);
     public static final Slider wpDistance = new Slider("Max distance", 100, 10000, 100, 10000, "m");
+    public static final Toggle wpDelete = new Toggle("Delete on arrival", true);
     public static final Slider wpFlySpeed = new Slider("Fly speed", 5, 60, 1, 20, " b/s");
     public static final Module WAYPOINTS = new Module("World", "Waypoints", true,
             "Save places, get guided to them or fly there.",
             new Action("Open waypoints / enter coords",
                     () -> Minecraft.getInstance().setScreen(new WaypointScreen())),
             new Action("Save my position", Waypoints::addHere),
-            wpLabels, wpBeams, wpPath, wpDeath, wpFlySpeed, wpDistance);
+            wpLabels, wpBeams, wpPath, wpDeath, wpDelete, wpFlySpeed, wpDistance);
 
     public static final Slider freecamSpeed = new Slider("Speed", 2, 60, 1, 14, " b/s");
     public static final Module FREECAM = new Module("World", "Freecam", false,
@@ -158,9 +159,10 @@ public final class Modules {
             soundVolume, soundOwnVolume, soundStop);
 
     public static final Toggle fortressGuide = new Toggle("Guide me there", true);
+    public static final Toggle fortressMap = new Toggle("Also on Xaero's Minimap", true);
     public static final Module FORTRESS = new Module("World", "FortressFinder", false,
             "Singleplayer: finds the nearest fortress. On servers: marks a fortress as soon as you see it.",
-            new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide);
+            new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide, fortressMap);
 
     // Sandbox: only in your own world, see Access
     public static final Module FLY = new Module("Sandbox", "Fly", false,

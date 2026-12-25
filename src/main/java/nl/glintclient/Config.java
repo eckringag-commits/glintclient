@@ -33,6 +33,9 @@ public final class Config {
                 for (JsonElement e : root.getAsJsonArray("waypoints")) {
                     Waypoints.ALL.add(GSON.fromJson(e, Waypoints.Waypoint.class));
                 }
+                if (root.get("visited") instanceof JsonArray visited) {
+                    for (JsonElement e : visited) Waypoints.VISITED.add(GSON.fromJson(e, Waypoints.Waypoint.class));
+                }
             }
         } catch (RuntimeException e) {
             warn("waypoints.json", e);
@@ -88,6 +91,7 @@ public final class Config {
     public static void saveWaypoints() {
         JsonObject root = new JsonObject();
         root.add("waypoints", GSON.toJsonTree(Waypoints.ALL));
+        root.add("visited", GSON.toJsonTree(Waypoints.VISITED));
         write("waypoints.json", root);
     }
 
