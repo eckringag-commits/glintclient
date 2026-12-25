@@ -22,7 +22,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
 
 /** Another skin on your own screen. Your account and what others see stay the same. */
 public final class Skins {
-    private static final List<String> BUILT_IN = List.of("Neon Ninja", "Frost Knight", "Lava Golem", "Astro Racer", "Toxic Punk",
+    private static final List<String> BUILT_IN = List.of("Black Knight", "Neon Ninja", "Frost Knight", "Lava Golem", "Astro Racer", "Toxic Punk",
             "Shadow King", "Glam Star");
 
     private record Look(ClientAsset.Texture texture, boolean slim) {
