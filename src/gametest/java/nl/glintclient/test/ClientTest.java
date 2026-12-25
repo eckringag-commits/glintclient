@@ -310,7 +310,8 @@ public final class ClientTest implements FabricClientGameTest {
         // A world with structures: the answer has to match Minecraft's own command.
         try (TestSingleplayerContext world = c.worldBuilder().adjustSettings(s -> s.setGenerateStructures(true)).create()) {
             world.getClientWorld().waitForChunksDownload();
-            world.getServer().runCommand("execute in minecraft:the_nether run locate structure minecraft:fortress");
+            where(c, world, "structure world");
+            world.getServer().runCommand("execute at @p in minecraft:the_nether run locate structure minecraft:fortress");
             c.runOnClient(mc -> nl.glintclient.Fortress.locate());
             c.waitFor(mc -> fortressHere() != null, 1200);
             c.runOnClient(mc -> {
