@@ -184,10 +184,7 @@ public final class Skies {
             loading = null;
         }
         String wanted = Modules.skyStyle.get();
-        String key = wanted + '|';
-        if (wanted.equals("Custom Colors")) {
-            key += Modules.skyTop.get() + " " + Modules.skyHorizon.get() + " " + Modules.skyVivid.get() + " " + Modules.skyStars.on;
-        }
+        String key = key(wanted);
         if (!Modules.SKY.enabled || loading != null || key.equals(requested)) return;
         requested = key;
         if (key.equals(loadedKey)) return;
@@ -195,16 +192,55 @@ public final class Skies {
         loading = CompletableFuture.supplyAsync(() -> source == null ? paint(wanted) : read(source));
     }
 
-    private static NativeImage read(Source source) {
-        try {
-            BufferedImage image;
-            if (source.entry == null) {
-                image = read(source.file);
-            } else {
-                try (FileSystem zip = FileSystems.newFileSystem(source.file)) {
-                    image = read(zip.getPath(source.entry));
+    /** The name of a sky with everything that changes its picture. */
+    static String key(String name) {
+        if (!name.equals("Custom Colors")) return name + '|';
+        return name + '|' + Modules.skyTop.get() + " " + Modules.skyHorizon.get() + " " + Modules.skyVivid.get() + " " + Modules.skyStars.on;
+    }
+
+    /** A small picture for the menu: the view towards the sunset, a little upwards. */
+    static CompletableFuture<NativeImage> thumbnail(String name) {
+        Source source = found.get(name);
+        return CompletableFuture.supplyAsync(() -> {
+            int size = 160;
+            NativeImage out = new NativeImage(size, size, false);
+            BufferedImage image = null;
+            try {
+                if (source != null) image = open(source);
+            } catch (IOException e) {
+                throw new IllegalStateException(e.getMessage(), e);
+            }
+            Painter painter = image == null ? painter(name) : null;
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    int color;
+                    if (image == null) {
+                        Vector3f d = new Vector3f(-1, (float) (1.05 - 1.1 * y / size), (float) (0.55 - 1.1 * x / size)).normalize();
+                        color = painter.color(d);
+                    } else if (image.getWidth() * 2 == image.getHeight() * 3) {
+                        // One of the sides around you.
+                        int side = image.getWidth() / 3;
+                        color = image.getRGB(side + x * side / size, side + y * side / size);
+                    } else {
+                        color = image.getRGB(x * image.getWidth() / size, y * image.getHeight() / size);
+                    }
+                    out.setPixel(x, y, 0xFF000000 | color);
                 }
             }
+            return out;
+        });
+    }
+
+    private static BufferedImage open(Source source) throws IOException {
+        if (source.entry == null) return read(source.file);
+        try (FileSystem zip = FileSystems.newFileSystem(source.file)) {
+            return read(zip.getPath(source.entry));
+        }
+    }
+
+    private static NativeImage read(Source source) {
+        try {
+            BufferedImage image = open(source);
             int w = image.getWidth();
             int h = image.getHeight();
             boolean box = w * 2 == h * 3;
@@ -281,11 +317,15 @@ public final class Skies {
     // ---- Built-in skies ----
 
     private static NativeImage paint(String name) {
+        return cube(painter(name));
+    }
+
+    private static Painter painter(String name) {
         double vivid = Modules.skyVivid.get() / 100;
         int top = Colors.hsb(Modules.skyTop.get() / 360, vivid, 0.45);
         int horizon = Colors.hsb(Modules.skyHorizon.get() / 360, vivid * 0.8, 1);
         boolean stars = Modules.skyStars.on;
-        return cube(d -> switch (name) {
+        return d -> switch (name) {
             case "Starry Night" -> add(gradient(d.y, 0x1B2A5C, 0x0A1030, 0x03050F), stars(d, 0.35));
             case "Aurora" -> add(add(gradient(d.y, 0x0A2A3A, 0x061028, 0x02040C), stars(d, 0.2)), aurora(d));
             case "Sunset" -> add(sun(d, gradient(d.y, 0xFF8A4A, 0xC04A88, 0x2A1E5C), 0xFFE0A0, 0.10),
@@ -309,7 +349,7 @@ public final class Skies {
             case "Black Sky" -> gradient(d.y, 0x202028, 0x0A0A10, 0x000000);
             case "Deep Space" -> nebula(d, 0x010106, 0x101C50, 0x305090);
             default -> nebula(d, 0x06031A, 0x6A20C8, 0xFF50B0);
-        });
+        };
     }
 
     private static int gradient(float y, int horizon, int middle, int top) {

@@ -11,7 +11,11 @@ import org.joml.Vector4f;
 /** Colored haze in the distance. Water, lava, blindness and darkness keep their own fog. */
 public final class Haze {
     public static int color() {
-        return switch (Modules.hazeColor.get()) {
+        return color(Modules.hazeColor.get());
+    }
+
+    static int color(String name) {
+        return switch (name) {
             case "Pink" -> 0xFF80C8;
             case "Red" -> 0xD02028;
             case "Orange" -> 0xFF8A30;

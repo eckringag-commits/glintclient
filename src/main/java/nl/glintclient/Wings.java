@@ -53,6 +53,7 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     /** The wings take the place of the elytra. */
     public static boolean hidesElytra(HumanoidRenderState state) {
+        if (Preview.is(state)) return true;
         return solid() && Modules.wingElytra.on && state.chestEquipment.is(Items.ELYTRA) && own(state);
     }
 
@@ -102,10 +103,13 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     @Override
     public void submit(PoseStack stack, SubmitNodeCollector out, int light, AvatarRenderState state, float yRot, float xRot) {
-        if (!solid() || state.isInvisible || !own(state)) return;
+        boolean demo = Preview.is(state);
+        if (demo ? !Preview.shows(state, Modules.WINGS) : !solid() || state.isInvisible || !own(state)) return;
         load();
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        Preview.drawing(state);
         Mesh mesh = new Mesh(state, partial);
+        Preview.drawing(null);
         stack.pushPose();
         getParentModel().body.translateAndRotate(stack);
         boolean clear = mesh.style.equals("Ice") || mesh.style.equals("Crystal") || mesh.style.equals("Butterfly");
@@ -180,7 +184,7 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     /** The shape for one frame. A wing is made flat (outwards, up) and then turned on the shoulder. */
     private static final class Mesh {
-        final String style = Modules.wingStyle.get();
+        final String style = Preview.pick(Modules.wingStyle);
         final double size = Modules.wingSize.get();
         final double width = Modules.wingWidth.get();
         final double thickness = Modules.wingThickness.get();
@@ -196,12 +200,13 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
         private double cos;
 
         Mesh(AvatarRenderState state, float partial) {
-            boolean preview = Minecraft.getInstance().screen != null && !state.isFallFlying;
-            spread = preview ? Math.max(0.55, open) : Mth.lerp(partial, oldOpen, open);
-            raise = Mth.lerp(partial, oldLift, lift);
-            lean = Mth.lerp(partial, oldBank, bank);
+            boolean demo = Preview.is(state);
+            boolean menu = Minecraft.getInstance().screen != null && !state.isFallFlying;
+            spread = demo ? 1 : menu ? Math.max(0.55, open) : Mth.lerp(partial, oldOpen, open);
+            raise = demo ? 0 : Mth.lerp(partial, oldLift, lift);
+            lean = demo ? 0 : Mth.lerp(partial, oldBank, bank);
             double strength = 0.07 + 0.65 * power * spread;
-            beat = Math.sin(phase + partial * (0.07 + 0.42 * power) * Modules.wingSpeed.get()) * strength;
+            beat = demo ? 0.12 * Math.sin(time * 2.2) : Math.sin(phase + partial * (0.07 + 0.42 * power) * Modules.wingSpeed.get()) * strength;
             // Leave room for a chestplate or cape.
             back = state.chestEquipment.isEmpty() || state.chestEquipment.is(Items.ELYTRA) ? 0.15 : 0.2;
         }

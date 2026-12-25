@@ -285,6 +285,32 @@ public final class ClientTest implements FabricClientGameTest {
                 c.waitTicks(12);
                 c.takeScreenshot("gui-" + m.name);
             }
+            // The pictures next to the settings, with the mouse on an option that is not chosen.
+            Object[][] pictures = {{Modules.WINGS, Modules.wingStyle, "Dragon"}, {Modules.WINGS, Modules.wingStyle, "Butterfly"},
+                    {Modules.CAPE, Modules.capeStyle, "Vanilla"}, {Modules.HALO, Modules.haloShape, "Crown"},
+                    {Modules.AURA, Modules.auraStyle, "Magic Circle"}, {Modules.AURA, Modules.auraColor, "Fire"},
+                    {Modules.SKY, Modules.skyStyle, "Vaporwave"}, {Modules.SKY, Modules.skyStyle, "Aurora"},
+                    {Modules.HAZE, Modules.hazeColor, "Pink"}, {Modules.LAMPS, Modules.lampStyle, "Modern"},
+                    {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"}};
+            for (int i = 0; i < pictures.length; i++) {
+                Module m = (Module) pictures[i][0];
+                nl.glintclient.Setting.Choice choice = (nl.glintclient.Setting.Choice) pictures[i][1];
+                String option = (String) pictures[i][2];
+                String before = choice.get();
+                boolean enabled = m.enabled;
+                c.runOnClient(mc -> {
+                    ((ClickGui) mc.screen).open(m);
+                    choice.open = true;
+                });
+                c.waitTick();
+                double[] spot = c.computeOnClient(mc -> ((ClickGui) mc.screen).centerOf(choice, option));
+                c.getInput().setCursorPos(spot[0], spot[1]);
+                c.waitTicks(m == Modules.CAPE || m == Modules.SKY ? 40 : 4);
+                c.takeScreenshot("picture-" + i);
+                check(choice.is(before) && m.enabled == enabled, "looking at " + option + " changed something");
+                c.runOnClient(mc -> choice.open = false);
+            }
+            System.out.println("[test] pictures in the menu");
             c.runOnClient(mc -> ((ClickGui) mc.screen).open(null));
             c.getInput().typeChars("slow");
             c.waitTicks(12);

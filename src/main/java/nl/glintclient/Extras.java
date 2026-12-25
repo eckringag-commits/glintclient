@@ -28,14 +28,25 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     @Override
     public void submit(PoseStack stack, SubmitNodeCollector out, int light, AvatarRenderState state, float yRot, float xRot) {
-        if (!solidHalo() && !Modules.AURA.enabled || state.isInvisible || !Wings.own(state)) return;
-        if (Modules.AURA.enabled) {
-            out.submitCustomGeometry(stack, WorldRender.glow(false), (pose, vc) -> aura(new Wings.Pen(pose, vc, Wings.FULL, false)));
+        boolean demo = Preview.is(state);
+        if (!demo && (state.isInvisible || !Wings.own(state))) return;
+        boolean aura = demo ? Preview.shows(state, Modules.AURA) : Modules.AURA.enabled;
+        boolean halo = demo ? Preview.shows(state, Modules.HALO) : solidHalo();
+        if (aura) {
+            out.submitCustomGeometry(stack, WorldRender.glow(false), (pose, vc) -> {
+                Preview.drawing(state);
+                aura(new Wings.Pen(pose, vc, Wings.FULL, false));
+                Preview.drawing(null);
+            });
         }
-        if (solidHalo()) {
+        if (halo) {
             stack.pushPose();
             getParentModel().head.translateAndRotate(stack);
-            out.submitCustomGeometry(stack, WorldRender.glow(true), (pose, vc) -> halo(new Wings.Pen(pose, vc, Wings.FULL, false)));
+            out.submitCustomGeometry(stack, WorldRender.glow(true), (pose, vc) -> {
+                Preview.drawing(state);
+                halo(new Wings.Pen(pose, vc, Wings.FULL, false));
+                Preview.drawing(null);
+            });
             stack.popPose();
         }
     }
@@ -44,7 +55,7 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     private static int haloColor(double t) {
         double time = Colors.time();
-        return switch (Modules.haloStyle.get()) {
+        return switch (Preview.pick(Modules.haloStyle)) {
             case "Rainbow" -> Colors.hsb(t + time / 5, 0.8, 1);
             case "White" -> Colors.lerp(0xFFFFFF, 0xC8D8FF, 0.5 + 0.5 * Math.sin(TAU * t));
             case "Ice" -> Colors.lerp(0x50B8FF, 0xE0FFFF, 0.5 + 0.5 * Math.sin(TAU * 2 * t + time));
@@ -61,7 +72,7 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
         double y = -0.72 - 0.05 * (size - 1) - 0.025 * Math.sin(time * 1.6);
         double r = 0.32 * size;
         Tint tint = Extras::haloColor;
-        switch (Modules.haloShape.get()) {
+        switch (Preview.pick(Modules.haloShape)) {
             case "Double" -> {
                 torus(pen, y, r, 0.026, 0.12, time, 1, tint);
                 torus(pen, y - 0.03, r * 1.35, 0.014, -0.3, -time, 1, tint);
@@ -125,7 +136,7 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     private static int auraColor(double t, double alpha) {
         double time = Colors.time();
-        int rgb = switch (Modules.auraColor.get()) {
+        int rgb = switch (Preview.pick(Modules.auraColor)) {
             case "Gold" -> Colors.lerp(0xFFA010, 0xFFF6B0, t);
             case "Fire" -> Colors.lerp(0xFFE060, 0xE01800, t);
             case "Ice" -> Colors.lerp(0x3090FF, 0xE8FFFF, t);
@@ -142,7 +153,7 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static void aura(Wings.Pen pen) {
         double time = Colors.time() * Modules.auraSpeed.get();
         double size = Modules.auraSize.get();
-        switch (Modules.auraStyle.get()) {
+        switch (Preview.pick(Modules.auraStyle)) {
             case "Rings" -> {
                 for (int i = 0; i < 5; i++) {
                     double p = frac(i / 5.0 + time * 0.22);
@@ -269,7 +280,7 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
             double ya = y.applyAsDouble(a);
             double[] p = {Math.cos(a) * r, ya - high, Math.sin(a) * r};
             double[] q = {Math.cos(b) * r, ya - high, Math.sin(b) * r};
-            int c = auraColor(Modules.auraColor.is("Rainbow") ? (double) i / around : t, alpha);
+            int c = auraColor(Preview.pick(Modules.auraColor).equals("Rainbow") ? (double) i / around : t, alpha);
             pen.face(p, q, lower(q, high * 2), lower(p, high * 2), c, c, 0, 1, 0, 1);
         }
     }
@@ -280,7 +291,7 @@ public final class Extras extends RenderLayer<AvatarRenderState, PlayerModel> {
         for (int i = 0; i < around; i++) {
             double a = TAU * i / around;
             double b = TAU * (i + 1) / around;
-            int c = auraColor(Modules.auraColor.is("Rainbow") ? (double) i / around : t, alpha);
+            int c = auraColor(Preview.pick(Modules.auraColor).equals("Rainbow") ? (double) i / around : t, alpha);
             pen.face(new double[] {Math.cos(a) * r, y, Math.sin(a) * r}, new double[] {Math.cos(b) * r, y, Math.sin(b) * r},
                     new double[] {Math.cos(b) * (r - wide), y, Math.sin(b) * (r - wide)},
                     new double[] {Math.cos(a) * (r - wide), y, Math.sin(a) * (r - wide)}, c, c, 0, 1, 0, 1);

@@ -146,6 +146,19 @@ public final class ClickGui extends ScaledScreen {
         throw new IllegalArgumentException(m.name);
     }
 
+    /** Middle of an unfolded option in window pixels; used by the automatic test. */
+    public double[] centerOf(Setting.Choice choice, String option) {
+        int y = listTop() - scroll;
+        for (Row row : rows()) {
+            if (row.setting == choice && option.equals(row.option)) return new double[] {(left() + 40) * pixels(), (y + 6) * pixels()};
+            if (row.setting == choice && option.equals(row.second)) {
+                return new double[] {(left() + W / 2 + 40) * pixels(), (y + 6) * pixels()};
+            }
+            y += row.height;
+        }
+        throw new IllegalArgumentException(option);
+    }
+
     private List<Row> rows() {
         List<Row> rows = new ArrayList<>();
         for (Setting s : open.settings) {
@@ -174,12 +187,21 @@ public final class ClickGui extends ScaledScreen {
         return TITLE + 26 + visible() + 20;
     }
 
+    /** Whether there is a picture next to the settings, and room for it. */
+    private boolean pictured() {
+        return open != null && Preview.subject(open) != null && viewWidth() >= W + Preview.WIDTH + 12;
+    }
+
     private int left() {
-        return (viewWidth() - W) / 2;
+        return (viewWidth() - W - (pictured() ? Preview.WIDTH + 8 : 0)) / 2;
     }
 
     private int top() {
         return Math.max(2, (viewHeight() - windowHeight()) / 2);
+    }
+
+    private int pictureTop() {
+        return Math.max(2, Math.min(top(), viewHeight() - Preview.HEIGHT - 4));
     }
 
     private int listTop() {
@@ -278,6 +300,16 @@ public final class ClickGui extends ScaledScreen {
             line += 10;
         }
 
+        if (pictured()) {
+            int px = x + W + 8;
+            int py = pictureTop();
+            g.fill(px - 1, py - 1, px + Preview.WIDTH + 1, py + Preview.HEIGHT + 1, accent(0.6));
+            Preview.draw(g, font, open, px, py, scale());
+        }
+        // Filled in again below by the option under the mouse.
+        Preview.hoverChoice = null;
+        Preview.hoverOption = null;
+
         List<Row> rows = rows();
         int top = listTop();
         int visible = visible();
@@ -330,6 +362,10 @@ public final class ClickGui extends ScaledScreen {
                 int ox = x + 4 + i * (w / 2);
                 boolean hover = over && mx >= x + i * (w / 2) && mx < x + (i + 1) * (w / 2);
                 boolean chosen = choice.is(option);
+                if (hover) {
+                    Preview.hoverChoice = choice;
+                    Preview.hoverOption = option;
+                }
                 g.fill(ox, y, ox + w / 2 - 4, y + 12, chosen ? accent(0.45) : hover ? 0x28FFFFFF : 0xFF141414);
                 g.drawString(font, fit(option, w / 2 - 14), ox + 5, y + 2, chosen || hover ? TEXT : 0xFFA0A0A0);
             }
@@ -452,6 +488,7 @@ public final class ClickGui extends ScaledScreen {
         int x = left();
         int y = top();
         int h = windowHeight();
+        if (button == 0 && pictured() && inside(mx, my, x + W, pictureTop(), Preview.WIDTH + 9, Preview.HEIGHT)) return;
         if (button == 1 || !inside(mx, my, x, y, W, h) || inside(mx, my, x + W - 17, y, 17, TITLE)) {
             open(null);
             return;
