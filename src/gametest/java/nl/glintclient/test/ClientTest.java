@@ -405,7 +405,7 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitTicks(60);
         c.runOnClient(mc -> {
             System.out.println("[test] waypoints " + Waypoints.ALL.stream().map(w -> w.name).toList());
-            check(Waypoints.ALL.stream().anyMatch(w -> w.name.startsWith("Base (10")), "base finder");
+            check(Waypoints.ALL.stream().anyMatch(w -> w.name.startsWith("Base (20")), "base finder");
             Modules.BASE_FINDER.enabled = false;
             Modules.NO_FALL.enabled = false;
             Modules.FAST_MINE.enabled = false;
