@@ -99,7 +99,7 @@ public final class ClientTest implements FabricClientGameTest {
                 Modules.skyStyle.set("Galaxy");
                 mc.player.setXRot(10);
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                for (Module m : Modules.ALL) m.enabled = !m.category.equals("World") || m == Modules.WAYPOINTS;
+                for (Module m : Modules.ALL) m.enabled = !m.category.matches("World|Sandbox|Media") || m == Modules.WAYPOINTS;
             });
 
             where(c, world, "before trails");

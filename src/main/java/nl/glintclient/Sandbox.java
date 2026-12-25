@@ -53,6 +53,7 @@ public final class Sandbox {
     private static boolean wasNoclip;
     /** After flying, falling down does not hurt until you have landed. */
     private static boolean softLanding;
+    private static int groundTicks;
 
     // Only used on the client thread.
     private static final Set<Long> KNOWN_BASES = new HashSet<>();
@@ -194,11 +195,14 @@ public final class Sandbox {
         } else if (!fly && lentFlight) {
             lentFlight = false;
             softLanding = true;
+            groundTicks = 0;
             // Back to what this game mode normally allows.
             p.gameMode.getGameModeForPlayer().updatePlayerAbilities(p.getAbilities());
             p.onUpdateAbilities();
         }
-        if (softLanding && p.onGround()) softLanding = false;
+        // Standing still for a second is certain; one tick on the ground can be old news.
+        groundTicks = p.onGround() ? groundTicks + 1 : 0;
+        if (softLanding && groundTicks > 20) softLanding = false;
 
         boolean fast = Modules.SPEED.enabled;
         set(p, Attributes.MOVEMENT_SPEED, fast ? Modules.speedWalk.get() - 1 : 0);
