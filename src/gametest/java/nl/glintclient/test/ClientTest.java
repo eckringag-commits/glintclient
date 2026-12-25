@@ -670,7 +670,6 @@ public final class ClientTest implements FabricClientGameTest {
         c.runOnClient(mc -> Modules.CAPE.enabled = false);
 
         c.runOnClient(mc -> Modules.WINGS.enabled = true);
-        server.runCommand("summon minecraft:pig 3 ~ 9 {NoAI:1b}");
         server.runCommand("item replace entity @a armor.chest with minecraft:elytra[enchantment_glint_override=true]");
         c.waitTicks(30);
         c.runOnClient(mc -> Modules.wingGlint.on = false);
@@ -710,7 +709,15 @@ public final class ClientTest implements FabricClientGameTest {
         c.takeScreenshot("glide-dive");
         System.out.println("[test] wings in a dive " + dive);
         server.runCommand("tp @a " + home[0] + " " + home[1] + " " + home[2] + " 0 0");
+        c.runOnClient(mc -> mc.player.getAbilities().flying = true);
+        for (String style : new String[] {"Angel", "Dragon", "Butterfly", "Rainbow"}) {
+            c.runOnClient(mc -> Modules.wingStyle.set(style));
+            c.waitTicks(15);
+            c.takeScreenshot("hover-" + style);
+        }
         server.runCommand("gamemode survival @a");
+        server.runCommand("execute as @a at @s run summon minecraft:pig ^-1.5 ^ ^4 {NoAI:1b}");
+        server.runCommand("execute as @a at @s run summon minecraft:zombie ^1.5 ^ ^4 {NoAI:1b}");
         c.waitTicks(20);
         check(gliding && folded < 0.4, "wings do not follow the elytra");
 
@@ -725,7 +732,7 @@ public final class ClientTest implements FabricClientGameTest {
         c.waitTicks(5);
         c.takeScreenshot("hitboxes");
         boolean boxes = c.computeOnClient(mc -> nl.glintclient.Hitboxes.drawn > 0);
-        server.runCommand("effect give @e[type=pig] minecraft:invisibility 100 0 true");
+        server.runCommand("effect give @e[type=!player] minecraft:invisibility 100 0 true");
         c.waitTicks(10);
         boolean secret = c.computeOnClient(mc -> {
             for (var e : mc.level.entitiesForRendering()) {
@@ -736,7 +743,7 @@ public final class ClientTest implements FabricClientGameTest {
         System.out.println("[test] hitboxes " + boxes + ", invisible stays hidden " + secret);
         check(boxes && secret, "hitboxes");
         c.runOnClient(mc -> Modules.HITBOXES.enabled = false);
-        server.runCommand("kill @e[type=pig]");
+        server.runCommand("kill @e[type=!player]");
         server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[enchantment_glint_override=true]");
 
         // Glints up close.

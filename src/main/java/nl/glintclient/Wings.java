@@ -126,8 +126,8 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
         for (int y = 0; y < 32; y++) {
             for (int x = 0; x < 32; x++) {
                 double side = Math.abs(x - 15.5);
-                double shade = 0.9 + 0.1 * Math.sin((y + side * 0.8) * 1.6) - side * 0.006;
-                if (side < 1) shade = 0.74;
+                double shade = 0.95 + 0.05 * Math.sin((y + side * 0.8) * 1.6) - side * 0.008;
+                if (side < 1) shade = 0.82;
                 int c = (int) (Math.clamp(shade, 0, 1) * 255);
                 image.setPixel(x, y, 0xFF000000 | c << 16 | c << 8 | c);
             }
@@ -150,6 +150,11 @@ public final class Wings extends RenderLayer<AvatarRenderState, PlayerModel> {
             double nz = ux * vy - uy * vx;
             double n = Math.sqrt(nx * nx + ny * ny + nz * nz);
             if (n < 1e-9) return;
+            // Mostly lit from above, or white wings would look grey from behind.
+            nx = nx / n * 0.45;
+            ny = ny / n * 0.45 - 0.8;
+            nz = nz / n * 0.45;
+            n = Math.sqrt(nx * nx + ny * ny + nz * nz);
             float fx = (float) (nx / n);
             float fy = (float) (ny / n);
             float fz = (float) (nz / n);
