@@ -40,7 +40,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Cape**: any official cape or your own picture, only on your own screen
 - **Theme > Update Glint Client**: installs the newest release
 - **ClearView**: no haze, so you see as far as your render distance
-- **NetherSearch**: remembers which parts of the Nether you have searched and points at the nearest new one
+- **NetherSearch**: remembers which parts of the Nether you have searched and points at the best next one: close, ahead of you, and without leaving holes. Shows how many parts are done and how many fortresses you found
 - **FortressFinder**: the nearest Nether fortress in singleplayer; on servers it marks a fortress once you can see it. Also puts it on Xaero's Minimap, and the waypoint goes away when you arrive
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 

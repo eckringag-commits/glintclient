@@ -201,7 +201,14 @@ public final class Fortress {
         }
         if (count < BRICKS || open.isEmpty()) return null;
         java.util.Collections.shuffle(open, RANDOM);
-        return new Candidate(bastion, List.copyOf(open.subList(0, Math.min(SAMPLES, open.size()))));
+        if (open.size() <= SAMPLES) return new Candidate(bastion, List.copyOf(open));
+        // Half of them the highest ones: towers and bridges stick out and are the first thing you see from far away.
+        List<BlockPos> chosen = new ArrayList<>(open.subList(0, SAMPLES / 2));
+        List<BlockPos> rest = open.subList(SAMPLES / 2, open.size());
+        rest.sort(java.util.Comparator.comparingInt(BlockPos::getY).reversed());
+        chosen.addAll(rest.subList(0, SAMPLES / 2));
+        java.util.Collections.shuffle(chosen, RANDOM);
+        return new Candidate(bastion, List.copyOf(chosen));
     }
 
     /** Checks whether one of the bricks is on your screen with nothing in between. */

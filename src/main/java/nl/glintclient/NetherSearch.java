@@ -91,9 +91,9 @@ public final class NetherSearch {
         // In the middle of a square you have seen enough of it.
         int sx = square(p.getX());
         int sz = square(p.getZ());
-        if (Math.hypot(p.getX() - middle(sx), p.getZ() - middle(sz)) < 40) finish(ChunkPos.asLong(sx, sz));
+        if (Math.hypot(p.getX() - middle(sx), p.getZ() - middle(sz)) < Math.max(40, sight() * 8)) finish(ChunkPos.asLong(sx, sz));
 
-        if (!hasNext) choose(p);
+        if (!hasNext || ticks % 100 < 10) choose(p);
         if (!Modules.searchArrow.on || !hasNext) {
             if (arrow != null && Waypoints.target == arrow) Waypoints.target = null;
             return;
@@ -108,8 +108,9 @@ public final class NetherSearch {
     }
 
     private static void look(int cx, int cz) {
-        for (int x = cx - SIGHT; x <= cx + SIGHT; x++) {
-            for (int z = cz - SIGHT; z <= cz + SIGHT; z++) {
+        int sight = sight();
+        for (int x = cx - sight; x <= cx + sight; x++) {
+            for (int z = cz - sight; z <= cz + sight; z++) {
                 int lx = Math.floorMod(x, SQUARE);
                 int lz = Math.floorMod(z, SQUARE);
                 if (lx >= USED || lz >= USED) continue;
@@ -122,29 +123,50 @@ public final class NetherSearch {
         }
     }
 
-    /** The nearest square that is not done, with a small preference for the way you are looking. */
+    /** How many chunks around you count as seen: more when you can look further. */
+    private static int sight() {
+        double far = Math.min(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, Fortress.fogEnd * 0.95);
+        return (int) Math.max(SIGHT, Math.min(10, far / 16 * 0.6));
+    }
+
+    /** Lower is better: close by, ahead of you, and next to parts that are done, so no holes are left behind. */
+    private static double score(LocalPlayer p, int x, int z) {
+        double dx = middle(x) - p.getX();
+        double dz = middle(z) - p.getZ();
+        double distance = Math.hypot(dx, dz);
+        double yaw = Math.toRadians(p.getYRot());
+        double ahead = distance < 1 ? 0 : (-Math.sin(yaw) * dx + Math.cos(yaw) * dz) / distance;
+        int beside = 0;
+        if (done().contains(ChunkPos.asLong(x + 1, z))) beside++;
+        if (done().contains(ChunkPos.asLong(x - 1, z))) beside++;
+        if (done().contains(ChunkPos.asLong(x, z + 1))) beside++;
+        if (done().contains(ChunkPos.asLong(x, z - 1))) beside++;
+        // Turning around costs the most time when you fly with an elytra.
+        return distance * (1 - (p.isFallFlying() ? 0.45 : 0.2) * ahead) * (1 - 0.06 * beside);
+    }
+
     private static void choose(LocalPlayer p) {
         int sx = square(p.getX());
         int sz = square(p.getZ());
-        double yaw = Math.toRadians(p.getYRot());
         double best = Double.MAX_VALUE;
-        for (int r = 4; r <= 32 && !hasNext; r *= 2) {
+        long found = 0;
+        for (int r = 4; r <= 32 && best == Double.MAX_VALUE; r *= 2) {
             for (int x = sx - r; x <= sx + r; x++) {
                 for (int z = sz - r; z <= sz + r; z++) {
                     if (done().contains(ChunkPos.asLong(x, z))) continue;
-                    double dx = middle(x) - p.getX();
-                    double dz = middle(z) - p.getZ();
-                    double distance = Math.hypot(dx, dz);
-                    double ahead = distance < 1 ? 0 : (-Math.sin(yaw) * dx + Math.cos(yaw) * dz) / distance;
-                    double score = distance * (1 - 0.2 * ahead);
+                    double score = score(p, x, z);
                     if (score < best) {
                         best = score;
-                        next = ChunkPos.asLong(x, z);
-                        hasNext = true;
+                        found = ChunkPos.asLong(x, z);
                     }
                 }
             }
         }
+        if (best == Double.MAX_VALUE) return;
+        // Only another goal when it is clearly better, so the arrow does not jump.
+        if (hasNext && score(p, ChunkPos.getX(next), ChunkPos.getZ(next)) < best * 1.6) return;
+        next = found;
+        hasNext = true;
     }
 
     // ---- Small map ----
@@ -156,11 +178,15 @@ public final class NetherSearch {
         int width = size * cell;
         int left = g.guiWidth() - width - 8;
         int top = (g.guiHeight() - width) / 2;
-        Draw.rounded(g, left - 4, top - 14, width + 8, width + 18, 4, 0xB0101018);
+        Draw.rounded(g, left - 4, top - 14, width + 8, width + 41, 4, 0xB0101018);
         g.drawCenteredString(font, "Search", left + width / 2, top - 10, 0xFFFFFFFF);
         int sx = square(p.getX());
         int sz = square(p.getZ());
         String world = Waypoints.world();
+        long fortresses = Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress") && w.world.equals(world)).count()
+                + Waypoints.VISITED.stream().filter(w -> w.removed && w.name.equals("Fortress") && w.world.equals(world)).count();
+        g.drawCenteredString(font, done().size() + " done", left + width / 2, top + width + 4, 0xFF7BD79B);
+        g.drawCenteredString(font, fortresses + " found", left + width / 2, top + width + 15, 0xFFFF8070);
         for (int i = 0; i < size; i++) {
             for (int j = 0; j < size; j++) {
                 int x = sx + i - size / 2;
