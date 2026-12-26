@@ -49,7 +49,10 @@ public final class Translator {
     /** Said everywhere, the same in every language. */
     private static final Set<String> SAME = Set.of("gg", "gf", "wp", "lol", "lmao", "xd", "ez", "ok", "oke", "okay", "omg", "wtf", "bruh", "afk", "tpa", "ggwp", "rip", "hahaha", "haha", "hey", "bro");
     /** Name, then a sign, then the message: "Steve: hi", "[VIP] Steve » hi", "<Steve> hi". */
-    private static final Pattern SAID = Pattern.compile("^(.{1,60}?)\\s*(?:[»›➤➜→:⏵▶]|(?<=\\w)>)\\s+(.+)$", Pattern.DOTALL);
+    private static final Pattern SAID = Pattern.compile("^(.{1,60}?)\\s*[»›➤➜→:⏵▶>]\\s+(.+)$", Pattern.DOTALL);
+    /** Messages only for you: "Steve whispers to you: hi" and "[Steve -> me] hi". */
+    private static final Pattern WHISPER = Pattern.compile("^(\\S+) whispers to you:\\s*(.+)$|^\\[(\\S+)\\s*(?:->|»|➜|→)\\s*(?:me|you)\\]\\s*(.+)$",
+            Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
     private static final Pattern MINE = Pattern.compile("^([a-zA-Z]{2}):\\s*(.+)$");
 
     record Said(String name, String text) {
@@ -94,6 +97,8 @@ public final class Translator {
         String text = line.replaceAll("\u00a7.", "").trim();
         Matcher vanilla = Pattern.compile("^<([^>]{1,40})>\\s*(.+)$", Pattern.DOTALL).matcher(text);
         if (vanilla.matches()) return new Said(vanilla.group(1), vanilla.group(2).trim());
+        Matcher whisper = WHISPER.matcher(text);
+        if (whisper.matches()) return whisper.group(1) != null ? new Said(whisper.group(1), whisper.group(2)) : new Said(whisper.group(3), whisper.group(4));
         Matcher m = SAID.matcher(text);
         if (!m.matches()) return null;
         // The last word before the sign is the name; what comes before it is a rank.
@@ -275,7 +280,7 @@ public final class Translator {
     /** For the automatic test: the parts that need no internet. */
     public static String check() {
         StringBuilder out = new StringBuilder();
-        for (String line : new String[] {"<Steve> hello there", "[VIP] Steve \u00bb who wants to trade?", "\u00a7a[Owner] \u00a7fNotch: come to spawn", "ToraZ > hi there", "Steve joined the game"}) {
+        for (String line : new String[] {"<Steve> hello there", "[VIP] Steve \u00bb who wants to trade?", "\u00a7a[Owner] \u00a7fNotch: come to spawn", "ToraZ > hi there", "Alex whispers to you: hi there", "[Alex -> me] hi there", "Steve joined the game"}) {
             Said s = split(line);
             out.append(s == null ? "-" : s.name + "=" + s.text).append('|');
         }

@@ -930,7 +930,7 @@ public final class ClientTest implements FabricClientGameTest {
         // The chat in Dutch.
         String checks = nl.glintclient.Translator.check();
         System.out.println("[test] translator " + checks);
-        check(checks.equals("Steve=hello there|Steve=who wants to trade?|Notch=come to spawn|ToraZ=hi there|-|100001"), "translator " + checks);
+        check(checks.equals("Steve=hello there|Steve=who wants to trade?|Notch=come to spawn|ToraZ=hi there|Alex=hi there|Alex=hi there|-|100001"), "translator " + checks);
         c.runOnClient(mc -> Modules.TRANSLATOR.enabled = true);
         int before = nl.glintclient.Translator.shown();
         server.runCommand("tellraw @a \"[VIP] Steve: Does anyone want to trade diamonds for emeralds?\"");
