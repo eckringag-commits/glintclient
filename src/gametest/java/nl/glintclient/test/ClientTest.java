@@ -401,14 +401,21 @@ public final class ClientTest implements FabricClientGameTest {
         int onMap = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
         c.takeScreenshot("fortress-map");
         check(c.computeOnClient(mc -> Modules.WAYPOINTS.enabled), "a found fortress has to be on the screen");
-        // Walk up to it: the waypoint stays, only the arrow stops.
+        // Walk up to it with the setting off: the waypoint stays, only the arrow stops.
+        c.runOnClient(mc -> Modules.fortressDelete.on = false);
         server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3018.5 0 0");
         c.waitTicks(100);
         c.takeScreenshot("fortress-near");
         check(fortresses(c) == before + 1, "the waypoint was deleted on arrival");
         check(c.computeOnClient(mc -> Waypoints.target != found), "the arrow still points at the fortress");
-        // Deleted by hand: gone from both, and it does not come back while still in sight.
-        c.runOnClient(mc -> Waypoints.remove(found));
+        // The normal way: go off a little and come back. Gone from both, and it does not come back while still in sight.
+        c.runOnClient(mc -> Modules.fortressDelete.on = true);
+        c.waitTicks(20);
+        check(fortresses(c) == before + 1, "deleted without having been away");
+        server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3008.5 0 0");
+        c.waitTicks(40);
+        check(fortresses(c) == before + 1, "deleted too early");
+        server.runCommand("execute in minecraft:the_nether run tp @a " + (found.x + 0.5) + " 90 " + (found.z - 8) + " 0 0");
         c.waitTicks(100);
         int afterVisit = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
         System.out.println("[test] on Xaero's map " + onMap + ", after arriving " + afterVisit + ", own waypoints " + fortresses(c));

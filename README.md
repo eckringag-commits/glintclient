@@ -41,7 +41,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Theme > Update Glint Client**: installs the newest release
 - **ClearView**: no haze, so you see as far as your render distance
 - **NetherSearch**: remembers which parts of the Nether you have searched and points at the nearest new one
-- **FortressFinder**: the nearest Nether fortress in singleplayer; on servers it marks a fortress once you can see it. Also puts it on Xaero's Minimap
+- **FortressFinder**: the nearest Nether fortress in singleplayer; on servers it marks a fortress once you can see it. Also puts it on Xaero's Minimap, and the waypoint goes away when you arrive
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 
 Only you can see the cosmetics. The TP button uses `/tp`, so it only works where you may use that command.

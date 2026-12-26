@@ -145,12 +145,12 @@ public final class Waypoints {
             boolean fortress = w.name.equals("Fortress");
             // A fortress is big and its height is not always known, so being near is enough.
             double flat = Math.hypot(w.pos().x - me.x, w.pos().z - me.z);
-            if (flat > 60) w.away = true;
-            boolean arrived = fortress ? flat < 20 && (w == target || w.away)
+            if (flat > 16) w.away = true;
+            boolean arrived = fortress ? flat < 12 && (w == target || w.away)
                     : w == target && FlyTo.goal() == null && me.distanceTo(w.pos()) < 3;
             if (!arrived) continue;
-            // Often a fortress is close when you first see it, and it is a place to come back to.
-            boolean delete = fortress ? !Modules.fortressKeep.on && w.away : Modules.wpDelete.on;
+            // Seen from right next to it, it stays until you have been away: otherwise you would never see the waypoint.
+            boolean delete = fortress ? Modules.fortressDelete.on && w.away : Modules.wpDelete.on;
             if (fortress) w.away = false;
             if (delete || w == target) message("You arrived at " + w.name + (delete ? ", waypoint deleted" : ""));
             if (w == target) target = null;
