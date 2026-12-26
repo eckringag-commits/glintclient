@@ -26,6 +26,10 @@ public final class Waypoints {
         public boolean visible = true;
         /** Whether it is on Xaero's Minimap as well. */
         public boolean onMap;
+        /** A fortress you deleted, so it does not come back by itself. */
+        public boolean removed;
+        /** Whether you have been away from it since it was found. */
+        public transient boolean away;
 
         public Vec3 pos() {
             return new Vec3(x + 0.5, y, z + 0.5);
@@ -35,7 +39,7 @@ public final class Waypoints {
     public static final int[] COLORS =
             {0xFF4D6D, 0xFF9F1C, 0xFFE14D, 0x3DDC84, 0x2EC4FF, 0x5B7CFF, 0xB45CFF, 0xFF6BD6, 0xFFFFFF};
     public static final List<Waypoint> ALL = new ArrayList<>();
-    /** Fortresses you have already visited, so they do not come back. */
+    /** Fortresses that are not in the list any more. */
     public static final List<Waypoint> VISITED = new ArrayList<>();
     /** The waypoint you are being guided to, or null. */
     public static Waypoint target;
@@ -99,6 +103,10 @@ public final class Waypoints {
 
     public static void remove(Waypoint w) {
         ALL.remove(w);
+        if (w.name.equals("Fortress")) {
+            w.removed = true;
+            VISITED.add(w);
+        }
         if (w.onMap && w.dimension.equals(dimension())) XaeroMap.remove(w);
         if (target == w) target = null;
         Config.saveWaypoints();
@@ -136,16 +144,17 @@ public final class Waypoints {
         for (Waypoint w : here()) {
             boolean fortress = w.name.equals("Fortress");
             // A fortress is big and its height is not always known, so being near is enough.
-            boolean arrived = fortress ? Math.hypot(w.pos().x - me.x, w.pos().z - me.z) < 20
+            double flat = Math.hypot(w.pos().x - me.x, w.pos().z - me.z);
+            if (flat > 60) w.away = true;
+            boolean arrived = fortress ? flat < 20 && (w == target || w.away)
                     : w == target && FlyTo.goal() == null && me.distanceTo(w.pos()) < 3;
             if (!arrived) continue;
-            boolean delete = Modules.wpDelete.on;
+            // Often a fortress is close when you first see it, and it is a place to come back to.
+            boolean delete = fortress ? !Modules.fortressKeep.on && w.away : Modules.wpDelete.on;
+            if (fortress) w.away = false;
             if (delete || w == target) message("You arrived at " + w.name + (delete ? ", waypoint deleted" : ""));
             if (w == target) target = null;
-            if (delete) {
-                if (fortress) VISITED.add(w);
-                remove(w);
-            }
+            if (delete) remove(w);
         }
         // A one-time trip is not in the list.
         if (target != null && !target.name.equals("Search here") && FlyTo.goal() == null && target.dimension.equals(dimension()) && me.distanceTo(target.pos()) < 3) {

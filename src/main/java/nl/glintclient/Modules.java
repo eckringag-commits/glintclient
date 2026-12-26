@@ -315,10 +315,11 @@ public final class Modules {
             soundVolume, soundOwnVolume, soundStop);
 
     public static final Toggle fortressGuide = new Toggle("Guide me there", true);
+    public static final Toggle fortressKeep = new Toggle("Keep the waypoint after arriving", true);
     public static final Toggle fortressMap = new Toggle("Also on Xaero's Minimap", true);
     public static final Module FORTRESS = new Module("World", "FortressFinder", false,
             "Singleplayer: finds the nearest fortress. On servers: marks a fortress as soon as you see it.",
-            new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide, fortressMap);
+            new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide, fortressKeep, fortressMap);
 
     public static final Toggle searchArrow = new Toggle("Arrow to the next part", true);
     public static final Toggle searchMap = new Toggle("Small map", true);

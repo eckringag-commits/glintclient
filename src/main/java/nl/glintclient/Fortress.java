@@ -219,7 +219,7 @@ public final class Fortress {
     }
 
     private static boolean known(double x, double z) {
-        return Waypoints.ALL.stream().anyMatch(w -> near(w, x, z)) || Waypoints.VISITED.stream().anyMatch(w -> near(w, x, z));
+        return Waypoints.ALL.stream().anyMatch(w -> near(w, x, z)) || Waypoints.VISITED.stream().anyMatch(w -> w.removed && near(w, x, z));
     }
 
     private static void save(double x, double y, double z) {
@@ -230,7 +230,10 @@ public final class Fortress {
             w.color = 0xD04030;
             Config.saveWaypoints();
         }
+        // Without this module nothing of it would be on your screen.
+        w.visible = true;
+        Modules.WAYPOINTS.enabled = true;
         if (Modules.fortressGuide.on) Waypoints.target = w;
-        Access.message("Fortress at " + Math.round(w.x) + " " + Math.round(w.z) + " in the Nether");
+        Access.message("Fortress found, waypoint at " + Math.round(w.x) + " " + Math.round(w.z) + " in the Nether");
     }
 }
