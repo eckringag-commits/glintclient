@@ -28,6 +28,7 @@ public final class GlintClient implements ClientModInitializer {
         Sounds.scan();
         Capes.scan();
         Skins.scan();
+        Translator.init();
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("glintclient", "main"));
@@ -63,6 +64,7 @@ public final class GlintClient implements ClientModInitializer {
             Waypoints.tick(mc);
             Spotify.tick(mc);
             Notices.tick(mc);
+            Translator.tick(mc);
             Shorts.tick(mc);
             Sounds.tick(mc);
         });

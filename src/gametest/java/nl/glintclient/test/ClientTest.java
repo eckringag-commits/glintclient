@@ -927,6 +927,27 @@ public final class ClientTest implements FabricClientGameTest {
         c.runOnClient(mc -> nl.glintclient.Spotify.BRIDGE.song = new nl.glintclient.MediaBridge.Song("Test Song", "Tester", true, 12, 60, System.nanoTime()));
         c.waitTicks(3);
 
+        // The chat in Dutch.
+        String checks = nl.glintclient.Translator.check();
+        System.out.println("[test] translator " + checks);
+        check(checks.equals("Steve=hello there|Steve=who wants to trade?|Notch=come to spawn|ToraZ=hi there|-|100001"), "translator " + checks);
+        c.runOnClient(mc -> Modules.TRANSLATOR.enabled = true);
+        int before = nl.glintclient.Translator.shown();
+        server.runCommand("tellraw @a \"[VIP] Steve: Does anyone want to trade diamonds for emeralds?\"");
+        c.waitTicks(120);
+        c.runOnClient(mc -> mc.player.connection.sendChat("en: ik wil graag met je ruilen"));
+        c.waitTicks(120);
+        System.out.println("[test] translated messages " + (nl.glintclient.Translator.shown() - before));
+        c.takeScreenshot("translator");
+        for (String[] t : new String[][] {{"Hello, how are you?", "Autodetect", "nl"}, {"hoi, wie wil er ruilen?", "nl", "en"}, {"come to spawn, I have free food", "Autodetect", "nl"}}) {
+            try {
+                System.out.println("[test] translate " + t[0] + " -> " + nl.glintclient.Translator.translate(t[0], t[1], t[2]));
+            } catch (java.io.IOException | InterruptedException e) {
+                System.out.println("[test] translate " + t[0] + ": " + e);
+            }
+        }
+        c.runOnClient(mc -> Modules.TRANSLATOR.enabled = false);
+
         // Notifications.
         c.runOnClient(mc -> {
             Modules.NOTICES.enabled = true;

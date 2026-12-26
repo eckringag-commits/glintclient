@@ -256,6 +256,15 @@ public final class Modules {
             new Action("Reset windows", ClickGui::resetPanels),
             new Action("Update Glint Client", Updater::click));
 
+    public static final Choice trTo = new Choice("Translate to", "Dutch", () -> List.copyOf(Translator.LANGUAGES.keySet()));
+    public static final Choice trWhen = new Choice("When", "Every message", "With the key");
+    public static final Setting.Key trKey = new Setting.Key("Translate last 5", GLFW.GLFW_KEY_J);
+    public static final Toggle trMine = new Toggle("Yours too: en: hallo", true);
+    public static final Toggle trServer = new Toggle("Messages of the server", false);
+    public static final Module TRANSLATOR = new Module("HUD", "ChatTranslator", false,
+            "Translates the chat. Type en: before your message to send it in English. Sends the text to mymemory.translated.net.",
+            trTo, trWhen, trKey, trMine, trServer);
+
     public static final Choice noticePosition = new Choice("Position", "Bottom Right", "Bottom Left", "Top Right", "Top Left", "Top Center", "Bottom Center");
     public static final Slider noticeTime = new Slider("Stays for", 1, 10, 0.5, 3, "s");
     public static final Toggle noticeModules = new Toggle("Modules on and off", true);
@@ -357,6 +366,6 @@ public final class Modules {
             "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
 
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKINS, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, BACKBLING, CAPE,
-            WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, NOTICES, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD,
+            WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, NOTICES, TRANSLATOR, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD,
             FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
 }
