@@ -403,7 +403,7 @@ public final class ClientTest implements FabricClientGameTest {
         check(c.computeOnClient(mc -> Modules.WAYPOINTS.enabled), "a found fortress has to be on the screen");
         // Walk up to it with the setting off: the waypoint stays, only the arrow stops.
         c.runOnClient(mc -> Modules.fortressDelete.on = false);
-        server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3018.5 0 0");
+        server.runCommand("execute in minecraft:the_nether run tp @a " + (found.x + 0.5) + " 90 " + (found.z - 8) + " 0 0");
         c.waitTicks(100);
         c.takeScreenshot("fortress-near");
         check(fortresses(c) == before + 1, "the waypoint was deleted on arrival");
