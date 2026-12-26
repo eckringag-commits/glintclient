@@ -205,7 +205,7 @@ public final class Fortress {
         // Half of them the highest ones: towers and bridges stick out and are the first thing you see from far away.
         List<BlockPos> chosen = new ArrayList<>(open.subList(0, SAMPLES / 2));
         List<BlockPos> rest = open.subList(SAMPLES / 2, open.size());
-        rest.sort(java.util.Comparator.comparingInt(BlockPos::getY).reversed());
+        rest.sort((a, b) -> Integer.compare(b.getY(), a.getY()));
         chosen.addAll(rest.subList(0, SAMPLES / 2));
         java.util.Collections.shuffle(chosen, RANDOM);
         return new Candidate(bastion, List.copyOf(chosen));
