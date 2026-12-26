@@ -28,6 +28,8 @@ public final class Waypoints {
         public boolean onMap;
         /** A fortress you deleted, so it does not come back by itself. */
         public boolean removed;
+        /** The ground a fortress covers: smallest x and z, largest x and z. */
+        public double[] area;
         /** Whether you have been away from it since it was found. */
         public transient boolean away;
 

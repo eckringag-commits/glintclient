@@ -401,6 +401,20 @@ public final class ClientTest implements FabricClientGameTest {
         int onMap = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
         c.takeScreenshot("fortress-map");
         check(c.computeOnClient(mc -> Modules.WAYPOINTS.enabled), "a found fortress has to be on the screen");
+        // The far end of a wide fortress is not a new one, another fortress is.
+        double[] ground = {0, 0, 0, 0};
+        for (int x = 0; x <= 320; x += 32) nl.glintclient.Fortress.grow(ground, new double[] {x, 0, x + 15, 15});
+        check(ground[2] == 335, "one wide fortress, " + ground[2]);
+        check(!nl.glintclient.Fortress.grow(ground, new double[] {400, 0, 415, 15}), "another fortress");
+        check(found.area != null && found.area[2] > found.area[0], "the ground of the fortress");
+        // An old second waypoint on the same fortress goes away.
+        c.runOnClient(mc -> {
+            Waypoints.Waypoint twice = Waypoints.add("Fortress", found.x + 1, found.y, found.z);
+            twice.dimension = found.dimension;
+        });
+        server.runCommand("execute in minecraft:the_nether run forceload add 3064 3000 3079 3015");
+        server.runCommand("execute in minecraft:the_nether run fill 3066 90 3002 3072 97 3008 minecraft:nether_bricks");
+        c.waitFor(mc -> Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress")).count() == before + 1, 1200);
         // Walk up to it with the setting off: the waypoint stays, only the arrow stops.
         c.runOnClient(mc -> Modules.fortressDelete.on = false);
         server.runCommand("execute in minecraft:the_nether run tp @a " + (found.x + 0.5) + " 90 " + (found.z - 8) + " 0 0");

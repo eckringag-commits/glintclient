@@ -37,8 +37,14 @@ public final class Fortress {
     /** Fewer bricks than this in a chunk is more likely something a player built. */
     private static final int BRICKS = 40;
     private static final int SAMPLES = 160;
-    /** Sight lines per tick; a few hundred cost almost nothing. */
+    /** Sight lines per tick: always the first number, and more as long as it takes no more than a millisecond. */
     private static final int LOOKS = 240;
+    private static final int MOST_LOOKS = 2000;
+    private static final long LOOK_TIME = 1_000_000;
+    private static final long SCAN_TIME = 2_000_000;
+    /** Parts of one fortress are never further apart than this, and a whole one is never wider. */
+    private static final double GAP = 48;
+    private static final double WIDEST = 420;
 
     private record Candidate(boolean bastion, List<BlockPos> bricks) {
     }
@@ -52,6 +58,8 @@ public final class Fortress {
     public static volatile float fogEnd = 96;
     private static Level level;
     private static int cursor;
+    private static boolean changed;
+    private static boolean unsaved;
     private static int ticks;
     private static volatile BlockPos located;
     private static volatile boolean notFound;
@@ -125,9 +133,14 @@ public final class Fortress {
             level = mc.level;
             CANDIDATES.clear();
             FRESH.clear();
-            for (int i = 0; i < side * side; i++) FRESH.add(ChunkPos.asLong(cx + i % side - radius, cz + i / side - radius));
+            List<Long> around = new ArrayList<>();
+            for (int i = 0; i < side * side; i++) around.add(ChunkPos.asLong(cx + i % side - radius, cz + i / side - radius));
+            // What is close can be seen first.
+            around.sort(java.util.Comparator.comparingInt(k -> Math.max(Math.abs(ChunkPos.getX(k) - cx), Math.abs(ChunkPos.getZ(k) - cz))));
+            FRESH.addAll(around);
         }
-        for (int i = 0; i < 24 && !FRESH.isEmpty(); i++) {
+        long start = System.nanoTime();
+        for (int i = 0; !FRESH.isEmpty() && (i < 24 || System.nanoTime() - start < SCAN_TIME); i++) {
             long key = FRESH.poll();
             scan(ChunkPos.getX(key), ChunkPos.getZ(key));
         }
@@ -138,6 +151,14 @@ public final class Fortress {
         }
         if (ticks % 40 == 0) {
             CANDIDATES.keySet().removeIf(k -> Math.abs(ChunkPos.getX(k) - cx) > radius || Math.abs(ChunkPos.getZ(k) - cz) > radius);
+        }
+        if (changed) {
+            changed = false;
+            connect();
+        }
+        if (unsaved && ticks % 200 == 0) {
+            unsaved = false;
+            Config.saveWaypoints();
         }
         // Not further than the haze lets you see.
         look(p, Math.min(radius * 16, fogEnd * 0.95), Math.cos(Math.toRadians(Math.min(mc.options.fov().get() * 0.75, 80))));
@@ -154,7 +175,7 @@ public final class Fortress {
         Candidate found = bricks(chunk, Blocks.NETHER_BRICKS, false);
         if (found == null) found = bricks(chunk, Blocks.POLISHED_BLACKSTONE_BRICKS, true);
         if (found == null) CANDIDATES.remove(key);
-        else CANDIDATES.put(key, found);
+        else if (CANDIDATES.put(key, found) == null && !found.bastion) changed = true;
     }
 
     private static Candidate bricks(LevelChunk chunk, Block block, boolean bastion) {
@@ -195,7 +216,18 @@ public final class Fortress {
         if (open.isEmpty()) return;
         Vec3 eye = p.getEyePosition();
         Vec3 view = p.getViewVector(1);
-        for (int i = 0; i < LOOKS; i++) {
+        // All the attention for what is on your screen.
+        open.removeIf(c -> {
+            for (int i = 0; i < c.bricks.size(); i += 8) {
+                Vec3 to = Vec3.atCenterOf(c.bricks.get(i)).subtract(eye);
+                double distance = to.length();
+                if (distance <= range + 16 && (distance < 24 || to.dot(view) / distance >= edge - 0.1)) return false;
+            }
+            return true;
+        });
+        if (open.isEmpty()) return;
+        long start = System.nanoTime();
+        for (int i = 0; i < LOOKS || i < MOST_LOOKS && System.nanoTime() - start < LOOK_TIME; i++) {
             Candidate c = open.get(i % open.size());
             BlockPos pos = c.bricks.get(RANDOM.nextInt(c.bricks.size()));
             Vec3 to = Vec3.atCenterOf(pos).subtract(eye);
@@ -213,9 +245,63 @@ public final class Fortress {
         }
     }
 
+    private static boolean ours(Waypoints.Waypoint w) {
+        return w.name.equals("Fortress") && w.world.equals(Waypoints.world()) && w.dimension.equals(NETHER);
+    }
+
     private static boolean near(Waypoints.Waypoint w, double x, double z) {
-        return w.name.equals("Fortress") && w.world.equals(Waypoints.world()) && w.dimension.equals(NETHER)
-                && Math.hypot(w.x - x, w.z - z) < 160;
+        return ours(w) && (Math.hypot(w.x - x, w.z - z) < 160 || w.area != null && gap(w.area, new double[] {x, z, x, z}) <= 16);
+    }
+
+    /** The distance between two pieces of ground. */
+    private static double gap(double[] a, double[] b) {
+        return Math.hypot(Math.max(0, Math.max(a[0] - b[2], b[0] - a[2])), Math.max(0, Math.max(a[1] - b[3], b[1] - a[3])));
+    }
+
+    /** Adds a piece to the ground of a fortress when it belongs to it; says whether that changed anything. Public for the test. */
+    public static boolean grow(double[] area, double[] piece) {
+        if (gap(area, piece) > GAP) return false;
+        double[] both = {Math.min(area[0], piece[0]), Math.min(area[1], piece[1]), Math.max(area[2], piece[2]), Math.max(area[3], piece[3])};
+        if (both[2] - both[0] > WIDEST || both[3] - both[1] > WIDEST || java.util.Arrays.equals(both, area)) return false;
+        System.arraycopy(both, 0, area, 0, 4);
+        return true;
+    }
+
+    /**
+     * A fortress can be wider than you can see at once. The parts that touch a fortress you already found are
+     * added to it, so its other end is not a new one. This tells you nothing about fortresses you have not found.
+     */
+    private static void connect() {
+        List<Waypoints.Waypoint> found = new ArrayList<>();
+        for (Waypoints.Waypoint w : Waypoints.ALL) if (ours(w)) found.add(w);
+        for (Waypoints.Waypoint w : Waypoints.VISITED) if (w.removed && ours(w)) found.add(w);
+        for (Waypoints.Waypoint w : found) {
+            if (w.area == null || w.area.length != 4) w.area = new double[] {w.x, w.z, w.x, w.z};
+            boolean more = true;
+            while (more) {
+                more = false;
+                for (Map.Entry<Long, Candidate> e : CANDIDATES.entrySet()) {
+                    if (e.getValue().bastion) continue;
+                    double x = ChunkPos.getX(e.getKey()) * 16.0;
+                    double z = ChunkPos.getZ(e.getKey()) * 16.0;
+                    if (grow(w.area, new double[] {x, z, x + 15, z + 15})) more = unsaved = true;
+                }
+            }
+        }
+        // Two waypoints on one fortress, from before this was known: the first one stays.
+        for (int i = 0; i < found.size(); i++) {
+            Waypoints.Waypoint first = found.get(i);
+            if (first.removed) continue;
+            for (int k = found.size() - 1; k > i; k--) {
+                Waypoints.Waypoint other = found.get(k);
+                if (other.removed || gap(first.area, new double[] {other.x, other.z, other.x, other.z}) > 0) continue;
+                Waypoints.ALL.remove(other);
+                found.remove(k);
+                if (other.onMap) XaeroMap.remove(other);
+                if (Waypoints.target == other) Waypoints.target = first;
+                unsaved = true;
+            }
+        }
     }
 
     private static boolean known(double x, double z) {
@@ -229,11 +315,14 @@ public final class Fortress {
             w.dimension = NETHER;
             w.color = 0xD04030;
             Config.saveWaypoints();
+            changed = true;
         }
         // Without this module nothing of it would be on your screen.
         w.visible = true;
         Modules.WAYPOINTS.enabled = true;
         if (Modules.fortressGuide.on) Waypoints.target = w;
-        Access.message("Fortress found, waypoint at " + Math.round(w.x) + " " + Math.round(w.z) + " in the Nether");
+        LocalPlayer p = Minecraft.getInstance().player;
+        String far = p != null && Waypoints.dimension().equals(NETHER) ? Math.round(Math.hypot(w.x - p.getX(), w.z - p.getZ())) + " blocks away, " : "";
+        Access.message("Fortress found, " + far + "waypoint at " + Math.round(w.x) + " " + Math.round(w.z) + " in the Nether");
     }
 }
