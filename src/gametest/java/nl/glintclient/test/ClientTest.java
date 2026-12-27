@@ -394,13 +394,17 @@ public final class ClientTest implements FabricClientGameTest {
         check(secret, "the search gave away a hidden fortress");
         check(c.computeOnClient(mc -> Waypoints.target.name).equals("Search here"), "the search arrow");
         check(fortresses(c) == before, "a hidden fortress was given away");
-        // Something small that a player built is not a fortress.
+        // Something small that a player built is not a fortress. The real one is away for a moment.
+        server.runCommand("execute in minecraft:the_nether run fill 3002 90 3038 3061 95 3042 minecraft:air");
+        c.waitTicks(200);
         server.runCommand("execute in minecraft:the_nether run fill 3017 90 3018 3023 95 3024 minecraft:nether_bricks");
         c.waitTicks(100);
         c.takeScreenshot("fortress-fake");
         check(fortresses(c) == before, "a small build was taken for a fortress");
         server.runCommand("execute in minecraft:the_nether run fill 3017 90 3018 3023 95 3024 minecraft:air");
-        c.waitTicks(20);
+        server.runCommand("execute in minecraft:the_nether run fill 3002 90 3038 3061 95 3042 minecraft:nether_bricks");
+        c.waitTicks(200);
+        check(fortresses(c) == before, "a hidden fortress was given away after a while");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3031 3022 94 3031 minecraft:air");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3032 3022 94 3032 minecraft:air");
         int took = c.waitFor(mc -> fortressHere() != null, 200);
