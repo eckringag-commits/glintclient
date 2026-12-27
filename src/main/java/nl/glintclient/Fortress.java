@@ -36,6 +36,11 @@ public final class Fortress {
     private static final String NETHER = "minecraft:the_nether";
     /** Fewer bricks than this in a chunk is more likely something a player built. */
     private static final int BRICKS = 40;
+    /** All parts together: less than this is something a player built. */
+    private static final int WHOLE = 300;
+    private static final int CHUNKS = 3;
+    /** So many different bricks have to be seen, over at least half a second. */
+    private static final int SEEN = 4;
     private static final int SAMPLES = 160;
     /** Sight lines per tick: always the first number, and more as long as it takes no more than a millisecond. */
     private static final int LOOKS = 240;
@@ -46,8 +51,13 @@ public final class Fortress {
     private static final double GAP = 48;
     private static final double WIDEST = 420;
 
-    private record Candidate(boolean bastion, List<BlockPos> bricks) {
+    private record Candidate(boolean bastion, List<BlockPos> bricks, int size) {
     }
+
+    private record Hit(BlockPos pos, boolean bastion, int tick) {
+    }
+
+    private static final List<Hit> HITS = new ArrayList<>();
 
     /** Bricks per chunk that touch air. They stay in here until one of them is in sight. */
     private static final Map<Long, Candidate> CANDIDATES = new HashMap<>();
@@ -133,6 +143,7 @@ public final class Fortress {
             level = mc.level;
             CANDIDATES.clear();
             FRESH.clear();
+            HITS.clear();
             List<Long> around = new ArrayList<>();
             for (int i = 0; i < side * side; i++) around.add(ChunkPos.asLong(cx + i % side - radius, cz + i / side - radius));
             // What is close can be seen first.
@@ -140,7 +151,7 @@ public final class Fortress {
             FRESH.addAll(around);
         }
         long start = System.nanoTime();
-        for (int i = 0; !FRESH.isEmpty() && (i < 24 || System.nanoTime() - start < SCAN_TIME); i++) {
+        for (int i = 0; !FRESH.isEmpty() && (i < 4 || System.nanoTime() - start < SCAN_TIME); i++) {
             long key = FRESH.poll();
             scan(ChunkPos.getX(key), ChunkPos.getZ(key));
         }
@@ -180,35 +191,94 @@ public final class Fortress {
 
     private static Candidate bricks(LevelChunk chunk, Block block, boolean bastion) {
         List<BlockPos> open = new ArrayList<>();
-        int count = 0;
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
-            if (sections[i].hasOnlyAir() || !sections[i].maybeHas(s -> s.is(block))) continue;
+            LevelChunkSection section = sections[i];
+            if (section.hasOnlyAir() || !section.maybeHas(s -> s.is(block))) continue;
             int bottom = chunk.getSectionYFromSectionIndex(i) << 4;
             for (int n = 0; n < 4096; n++) {
-                if (!sections[i].getBlockState(n & 15, n >> 8, n >> 4 & 15).is(block)) continue;
-                count++;
-                BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + (n & 15), bottom + (n >> 8),
-                        chunk.getPos().getMinBlockZ() + (n >> 4 & 15));
-                // Bricks inside a wall can never be in sight.
+                int x = n & 15;
+                int y = n >> 8;
+                int z = n >> 4 & 15;
+                if (!section.getBlockState(x, y, z).is(block)) continue;
+                BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + x, bottom + y, chunk.getPos().getMinBlockZ() + z);
+                // Servers hide single fake bricks in the ground against x-ray. Real walls and floors are solid:
+                // at least four neighbours are the same. And a brick without air next to it can never be in sight.
+                int same = 0;
+                boolean air = false;
                 for (Direction d : Direction.values()) {
-                    if (level.getBlockState(pos.relative(d)).isAir()) {
-                        open.add(pos);
-                        break;
+                    int nx = x + d.getStepX();
+                    int ny = y + d.getStepY();
+                    int nz = z + d.getStepZ();
+                    net.minecraft.world.level.block.state.BlockState beside;
+                    if ((nx | ny | nz) >= 0 && nx < 16 && ny < 16 && nz < 16) {
+                        beside = section.getBlockState(nx, ny, nz);
+                    } else {
+                        BlockPos next = pos.relative(d);
+                        // What is not loaded looks like air, but it is not.
+                        if (!level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4)) continue;
+                        beside = level.getBlockState(next);
                     }
+                    if (beside.is(block)) same++;
+                    else if (beside.isAir()) air = true;
                 }
+                if (air && same >= 4) open.add(pos);
             }
         }
-        if (count < BRICKS || open.isEmpty()) return null;
+        if (open.size() < BRICKS) return null;
+        int size = open.size();
         java.util.Collections.shuffle(open, RANDOM);
-        if (open.size() <= SAMPLES) return new Candidate(bastion, List.copyOf(open));
+        if (open.size() <= SAMPLES) return new Candidate(bastion, List.copyOf(open), size);
         // Half of them the highest ones: towers and bridges stick out and are the first thing you see from far away.
         List<BlockPos> chosen = new ArrayList<>(open.subList(0, SAMPLES / 2));
         List<BlockPos> rest = open.subList(SAMPLES / 2, open.size());
         rest.sort((a, b) -> Integer.compare(b.getY(), a.getY()));
         chosen.addAll(rest.subList(0, SAMPLES / 2));
         java.util.Collections.shuffle(chosen, RANDOM);
-        return new Candidate(bastion, List.copyOf(chosen));
+        return new Candidate(bastion, List.copyOf(chosen), size);
+    }
+
+    /** Whether the parts around it are together big enough for the real thing. */
+    private static boolean big(Candidate c) {
+        int cx = c.bricks.get(0).getX() >> 4;
+        int cz = c.bricks.get(0).getZ() >> 4;
+        int size = 0;
+        int chunks = 0;
+        for (int x = cx - 3; x <= cx + 3; x++) {
+            for (int z = cz - 3; z <= cz + 3; z++) {
+                Candidate other = CANDIDATES.get(ChunkPos.asLong(x, z));
+                if (other == null || other.bastion != c.bastion) continue;
+                size += other.size;
+                chunks++;
+            }
+        }
+        return size >= WHOLE && chunks >= CHUNKS;
+    }
+
+    /** Looking through a chunk that is still on its way shows things that are not in sight at all. */
+    private static boolean loaded(Vec3 from, Vec3 to) {
+        double length = to.subtract(from).horizontalDistance();
+        int steps = (int) (length / 4) + 1;
+        for (int i = 0; i <= steps; i++) {
+            Vec3 at = from.lerp(to, (double) i / steps);
+            if (!level.getChunkSource().hasChunk((int) Math.floor(at.x) >> 4, (int) Math.floor(at.z) >> 4)) return false;
+        }
+        return true;
+    }
+
+    /** One brick in sight can be a mistake; several that stay there are not. */
+    private static boolean sure(BlockPos pos, boolean bastion) {
+        HITS.removeIf(h -> ticks - h.tick > 200);
+        if (HITS.stream().noneMatch(h -> h.pos.equals(pos))) HITS.add(new Hit(pos, bastion, ticks));
+        Block block = bastion ? Blocks.POLISHED_BLACKSTONE_BRICKS : Blocks.NETHER_BRICKS;
+        int seen = 0;
+        int first = ticks;
+        for (Hit h : HITS) {
+            if (h.bastion != bastion || h.pos.distSqr(pos) > 64 * 64 || !level.getBlockState(h.pos).is(block)) continue;
+            seen++;
+            first = Math.min(first, h.tick);
+        }
+        return seen >= SEEN && ticks - first >= 10;
     }
 
     /** Checks whether one of the bricks is on your screen with nothing in between. */
@@ -232,6 +302,7 @@ public final class Fortress {
             }
             return true;
         });
+        open.removeIf(c -> !big(c));
         if (open.isEmpty()) return;
         long start = System.nanoTime();
         for (int i = 0; i < LOOKS || i < MOST_LOOKS && System.nanoTime() - start < LOOK_TIME; i++) {
@@ -242,7 +313,9 @@ public final class Fortress {
             if (distance > range || distance > 1 && to.dot(view) / distance < edge) continue;
             BlockHitResult hit = level.clip(new ClipContext(eye, Vec3.atCenterOf(pos), ClipContext.Block.VISUAL,
                     ClipContext.Fluid.ANY, p));
-            if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(pos)) continue;
+            if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(pos) || !loaded(eye, Vec3.atCenterOf(pos))) continue;
+            if (!sure(pos, c.bastion)) continue;
+            HITS.clear();
             NetherSearch.found(pos.getX(), pos.getZ());
             if (!c.bastion) {
                 p.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.4f);

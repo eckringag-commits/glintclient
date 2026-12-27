@@ -369,7 +369,14 @@ public final class ClientTest implements FabricClientGameTest {
         server.runCommand("execute in minecraft:the_nether run fill 3005 101 3005 3035 101 3030 minecraft:netherrack");
         server.runCommand("execute in minecraft:the_nether run fill 3005 90 3031 3035 101 3031 minecraft:netherrack");
         server.runCommand("execute in minecraft:the_nether run fill 3010 89 3005 3030 89 3030 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3015 90 3033 3025 97 3036 minecraft:nether_bricks");
+        // A closed room, and behind its wall a cave with a big piece of fortress.
+        server.runCommand("execute in minecraft:the_nether run fill 3000 86 3032 3063 106 3032 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3000 86 3031 3063 106 3031 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3004 90 3004 3004 101 3031 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3036 90 3004 3036 101 3031 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3004 90 3004 3036 101 3004 minecraft:netherrack");
+        server.runCommand("execute in minecraft:the_nether run fill 3001 88 3033 3062 100 3046 minecraft:air");
+        server.runCommand("execute in minecraft:the_nether run fill 3002 90 3038 3061 95 3042 minecraft:nether_bricks");
         server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3008.5 0 0");
         c.waitTicks(20);
         c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:the_nether") && mc.screen == null, 1200);
@@ -387,6 +394,13 @@ public final class ClientTest implements FabricClientGameTest {
         check(secret, "the search gave away a hidden fortress");
         check(c.computeOnClient(mc -> Waypoints.target.name).equals("Search here"), "the search arrow");
         check(fortresses(c) == before, "a hidden fortress was given away");
+        // Something small that a player built is not a fortress.
+        server.runCommand("execute in minecraft:the_nether run fill 3017 90 3018 3023 95 3024 minecraft:nether_bricks");
+        c.waitTicks(100);
+        c.takeScreenshot("fortress-fake");
+        check(fortresses(c) == before, "a small build was taken for a fortress");
+        server.runCommand("execute in minecraft:the_nether run fill 3017 90 3018 3023 95 3024 minecraft:air");
+        c.waitTicks(20);
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3031 3022 94 3031 minecraft:air");
         server.runCommand("execute in minecraft:the_nether run fill 3018 90 3032 3022 94 3032 minecraft:air");
         int took = c.waitFor(mc -> fortressHere() != null, 200);
@@ -413,6 +427,7 @@ public final class ClientTest implements FabricClientGameTest {
             twice.dimension = found.dimension;
         });
         server.runCommand("execute in minecraft:the_nether run forceload add 3064 3000 3079 3015");
+        server.runCommand("execute in minecraft:the_nether run fill 3065 89 3001 3073 98 3009 minecraft:air");
         server.runCommand("execute in minecraft:the_nether run fill 3066 90 3002 3072 97 3008 minecraft:nether_bricks");
         c.waitFor(mc -> Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress")).count() == before + 1, 1200);
         // Walk up to it with the setting off: the waypoint stays, only the arrow stops.
