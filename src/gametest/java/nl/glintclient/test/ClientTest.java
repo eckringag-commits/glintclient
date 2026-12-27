@@ -157,6 +157,7 @@ public final class ClientTest implements FabricClientGameTest {
             // Fly over a wall in survival, land without damage and without keeping flight.
             world.getServer().runCommand("execute at @p run fill ~-20 ~ ~20 ~20 ~15 ~20 minecraft:stone");
             c.waitTicks(20);
+            Vec3 body = c.computeOnClient(mc -> mc.player.position());
             Vec3 goal = body.add(0, 0, 70);
             c.runOnClient(mc -> {
                 Modules.WAYPOINTS.enabled = true;
