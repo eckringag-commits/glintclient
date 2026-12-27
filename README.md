@@ -16,11 +16,9 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **HitEffect**, **Trail** (25 styles), **Halo**, **Wings**
 - **Waypoints**: labels, beams, arrows that guide you, and your last death location
 - **Fly there**: type coordinates and fly to them. In survival this works in singleplayer; on a server you need permission to fly
-- **Freecam** and **BlockESP**: in singleplayer, or in creative mode on a server
 - **Spotify**: the song from the Spotify app or your browser at the top of the screen, with keys for next, previous and pause. The mod never sees your account or password (Windows and Mac)
 - **Shorts**: YouTube Shorts or TikTok in a small window on top of the game, controlled with the arrow keys (Windows and Mac). On a Mac it can go to the next video by itself
 - **Soundboard**: your own sounds on a key, also in [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat)
-- **Sandbox**: Fly, Noclip, Speed, NoFall, FastMine, AutoFarm, Xray, MobOutline and BaseFinder for your own worlds. See [SANDBOX.md](SANDBOX.md)
 - **Fullbright**
 - **Halo** and **Aura**: a 3D halo and a glow around you, in many shapes and colors
 - **JumpCircle**: 20 drawings of light that stay on the ground where you jump and slowly fade
@@ -41,7 +39,7 @@ Visual client mod for Minecraft 1.21.11 (Fabric). Press **Right Shift** in game 
 - **Theme > Update Glint Client**: installs the newest release
 - **ClearView**: no haze, so you see as far as your render distance
 - **NetherSearch**: remembers which parts of the Nether you have searched and points at the best next one: close, ahead of you, and without leaving holes. Shows how many parts are done and how many fortresses you found
-- **FortressFinder**: the nearest Nether fortress in singleplayer; on servers it marks a fortress once you can see it. Also puts it on Xaero's Minimap, and the waypoint goes away when you arrive
+- **FortressFinder**: marks a Nether fortress once you can see it. Also puts it on Xaero's Minimap, and the waypoint goes away when you arrive
 - **ArrayList**, **FPS**, **Coords**, **Theme**
 
 Only you can see the cosmetics. The TP button uses `/tp`, so it only works where you may use that command.

@@ -20,20 +20,6 @@ import nl.glintclient.mixin.RenderTypeAccessor;
 
 /** Everything that is drawn in the world: ribbons, beams, arrows and block outlines. */
 public final class WorldRender {
-    /** Plain colored faces that ignore depth, so they show through walls. */
-    private static final RenderPipeline SEE_THROUGH = RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath("glintclient", "pipeline/see_through"))
-            .withVertexShader("core/position_color")
-            .withFragmentShader("core/position_color")
-            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-            .withBlend(BlendFunction.TRANSLUCENT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
-            .withCull(false)
-            .build();
-    private static RenderType seeThrough;
     private static final RenderType[] GLOW = new RenderType[2];
 
     /** Pure colors without shadows, so things look like light. Walls and players in front still hide them. */
@@ -91,14 +77,6 @@ public final class WorldRender {
             RenderType type = RenderTypes.lines();
             Hitboxes.render(stack, context.consumers().getBuffer(type), camera.position(), partial);
             finish(context, type);
-        }
-        if (BlockEsp.count() > 0) {
-            if (seeThrough == null) {
-                seeThrough = RenderTypeAccessor.glintclient$create("glintclient_see_through",
-                        RenderSetup.builder(SEE_THROUGH).createRenderSetup());
-            }
-            BlockEsp.render(stack.last(), context.consumers().getBuffer(seeThrough), camera.position());
-            finish(context, seeThrough);
         }
     }
 

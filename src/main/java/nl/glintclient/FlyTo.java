@@ -38,7 +38,6 @@ public final class FlyTo {
             Access.message("You are not allowed to fly on this server");
             return;
         }
-        Modules.FREECAM.enabled = false;
         if (goal == null) lent = !mayFly;
         goal = w;
         Waypoints.target = w;

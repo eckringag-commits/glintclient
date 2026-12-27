@@ -3,7 +3,7 @@ package nl.glintclient.mixin;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.minecraft.client.renderer.LightTexture;
-import nl.glintclient.Sandbox;
+import nl.glintclient.Modules;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,6 +20,6 @@ public abstract class LightTextureMixin {
     /** White everywhere means full light. */
     @Inject(method = "updateLightTexture", at = @At("TAIL"))
     private void glintclient$fullbright(CallbackInfo ci) {
-        if (Sandbox.fullbright()) RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, -1);
+        if (Modules.FULLBRIGHT.enabled) RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, -1);
     }
 }

@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.world.phys.Vec3;
-import nl.glintclient.BlockEsp;
 import nl.glintclient.ClickGui;
 import nl.glintclient.FlyTo;
 import nl.glintclient.GlintTexture;
@@ -102,7 +101,7 @@ public final class ClientTest implements FabricClientGameTest {
                 Modules.skyStyle.set("Galaxy");
                 mc.player.setXRot(10);
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                for (Module m : Modules.ALL) m.enabled = !m.category.matches("World|Sandbox|Media") || m == Modules.WAYPOINTS;
+                for (Module m : Modules.ALL) m.enabled = !m.category.matches("World|Media") || m == Modules.WAYPOINTS;
             });
 
             where(c, world, "before trails");
@@ -154,39 +153,6 @@ public final class ClientTest implements FabricClientGameTest {
             c.runOnClient(mc -> check(mc.player.getMainHandItem().hasFoil(), "glint on all items"));
             c.runOnClient(mc -> Modules.glintEffect.set("None"));
 
-            where(c, world, "before esp");
-            // Block ESP: blocks under the ground.
-            c.runOnClient(mc -> {
-                mc.player.setXRot(25);
-                mc.player.setYRot(0);
-                Modules.BLOCK_ESP.enabled = true;
-                Modules.espCustom.set("minecraft:tnt, oak log");
-            });
-            world.getServer().runCommand("execute at @p run setblock ~ ~-2 ~6 minecraft:diamond_ore");
-            world.getServer().runCommand("execute at @p run setblock ~2 ~-3 ~7 minecraft:chest");
-            world.getServer().runCommand("execute at @p run setblock ~-2 ~-2 ~8 minecraft:oak_log");
-            c.waitTicks(40);
-            int found = c.computeOnClient(mc -> BlockEsp.count());
-            System.out.println("[test] esp found " + found);
-            check(found == 3, "block esp found " + found);
-            c.takeScreenshot("esp");
-
-            // Freecam: the camera moves, the body does not.
-            Vec3 body = c.computeOnClient(mc -> mc.player.position());
-            c.runOnClient(mc -> Modules.FREECAM.enabled = true);
-            c.waitTicks(2);
-            c.getInput().holdKeyFor(o -> o.keyDown, 12);
-            c.getInput().holdKeyFor(o -> o.keyJump, 8);
-            c.waitTicks(3);
-            c.takeScreenshot("freecam");
-            double moved = c.computeOnClient(mc -> mc.gameRenderer.getMainCamera().position().distanceTo(mc.player.getEyePosition()));
-            System.out.println("[test] freecam moved " + moved);
-            check(moved > 5, "freecam moved " + moved);
-            check(c.computeOnClient(mc -> mc.player.position()).distanceTo(body) < 0.01, "body moved in freecam");
-            c.runOnClient(mc -> Modules.FREECAM.enabled = false);
-            c.waitTicks(3);
-            check(c.computeOnClient(mc -> mc.gameRenderer.getMainCamera().position().distanceTo(mc.player.getEyePosition())) < 0.1,
-                    "camera did not return");
 
             // Fly over a wall in survival, land without damage and without keeping flight.
             world.getServer().runCommand("execute at @p run fill ~-20 ~ ~20 ~20 ~15 ~20 minecraft:stone");
@@ -247,14 +213,14 @@ public final class ClientTest implements FabricClientGameTest {
             check(c.computeOnClient(mc -> mc.screen == null && mc.mouseHandler.isMouseGrabbed()), "mouse does not go back");
 
             sounds(c);
-            sandbox(c, world);
+            night(c, world);
             fortress(c, world);
 
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
             c.waitForScreen(ClickGui.class);
             c.runOnClient(mc -> {
-                for (Module m : Modules.ALL) m.enabled = m.name.hashCode() % 2 == 0 && m != Modules.FREECAM;
+                for (Module m : Modules.ALL) m.enabled = m.name.hashCode() % 2 == 0;
             });
             c.waitTicks(10);
             double[] at = c.computeOnClient(mc -> ((ClickGui) mc.screen).centerOf(Modules.GLINT));
@@ -281,7 +247,7 @@ public final class ClientTest implements FabricClientGameTest {
             c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             c.waitTicks(2);
             check(opened(c) == null, "escape goes back");
-            for (Module m : new Module[] {Modules.BLOCK_ESP, Modules.WAYPOINTS, Modules.SHORTS}) {
+            for (Module m : new Module[] {Modules.FORTRESS, Modules.WAYPOINTS, Modules.SHORTS}) {
                 c.runOnClient(mc -> ((ClickGui) mc.screen).open(m));
                 c.waitTicks(12);
                 c.takeScreenshot("gui-" + m.name);
@@ -338,24 +304,6 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(5);
         }
 
-        // A world with structures: the answer has to match Minecraft's own command.
-        try (TestSingleplayerContext world = c.worldBuilder().adjustSettings(s -> s.setGenerateStructures(true)).create()) {
-            world.getClientWorld().waitForChunksDownload();
-            for (String at : new String[] {"0 -60 0", "8000 -60 8000", "-20000 -60 3000", "0 -60 0"}) {
-                world.getServer().runCommand("tp @a " + at);
-                c.waitTicks(40);
-                where(c, world, "fortress search");
-                c.runOnClient(mc -> Waypoints.ALL.clear());
-                world.getServer().runCommand("execute at @p in minecraft:the_nether run locate structure minecraft:fortress");
-                c.runOnClient(mc -> nl.glintclient.Fortress.locate());
-                c.waitFor(mc -> fortressHere() != null, 1200);
-                c.runOnClient(mc -> {
-                    Waypoints.Waypoint w = fortressHere();
-                    System.out.println("[test] located fortress at " + w.x + " " + w.z + " in " + w.dimension);
-                    check(w.dimension.equals("minecraft:the_nether"), "dimension");
-                });
-            }
-        }
         System.out.println("[test] everything passed");
     }
 
@@ -498,103 +446,16 @@ public final class ClientTest implements FabricClientGameTest {
         System.out.println("[test] " + when + ": client " + client + ", server " + server);
     }
 
-    private static void sandbox(ClientGameTestContext c, TestSingleplayerContext world) {
+    private static void night(ClientGameTestContext c, TestSingleplayerContext world) {
         var server = world.getServer();
         server.runCommand("gamemode survival @a");
         server.runCommand("effect clear @a");
         server.runCommand("tp @a 300.5 -60 300.5 0 20");
         c.waitTicks(60);
-        c.runOnClient(mc -> {
-            for (Module m : Modules.ALL) if (m.category.equals("Sandbox")) m.enabled = false;
-            Modules.speedWalk.set(3);
-            Modules.SPEED.enabled = true;
-            Modules.FAST_MINE.enabled = true;
-            Modules.FLY.enabled = true;
-        });
-        c.waitTicks(10);
-        c.runOnClient(mc -> {
-            var a = net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED;
-            System.out.println("[test] walking speed " + mc.player.getAttributeValue(a) + ", mining "
-                    + mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED)
-                    + ", may fly " + mc.player.getAbilities().mayfly);
-            check(mc.player.getAttributeValue(a) > 0.29 && mc.player.getAbilities().mayfly, "speed and fly");
-        });
-
-        // Switched off high in the air: down without damage, and back to normal.
-        server.runCommand("tp @a 300.5 -20 300.5");
-        c.runOnClient(mc -> {
-            Modules.SPEED.enabled = false;
-            Modules.FLY.enabled = false;
-        });
-        c.waitTicks(100);
-        c.runOnClient(mc -> {
-            System.out.println("[test] after falling 40 blocks: health " + mc.player.getHealth() + ", y " + mc.player.getY());
-            check(mc.player.getHealth() == 20 && !mc.player.getAbilities().mayfly && mc.player.getY() < -59, "soft landing");
-            check(mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) < 0.11, "speed off");
-            Modules.NO_FALL.enabled = true;
-        });
-        c.waitTicks(5);
-        server.runCommand("tp @a 300.5 -20 300.5");
-        c.waitTicks(100);
-        c.runOnClient(mc -> check(mc.player.getHealth() == 20, "nofall"));
-
-        // Through the ground and back.
-        c.runOnClient(mc -> Modules.NOCLIP.enabled = true);
-        c.waitTicks(10);
-        c.getInput().holdKeyFor(o -> o.keyShift, 8);
-        c.waitTicks(20);
-        c.runOnClient(mc -> {
-            System.out.println("[test] noclip y " + mc.player.getY() + ", health " + mc.player.getHealth());
-            check(mc.player.getY() < -60.5 && mc.player.getHealth() == 20, "noclip");
-            Modules.NOCLIP.enabled = false;
-        });
-        c.waitTicks(40);
-        c.runOnClient(mc -> check(mc.player.getY() >= -60.01, "leaving blocks " + mc.player.getY()));
-
-        // Farm, mobs behind a wall, ores in stone, and a base.
-        server.runCommand("clear @a");
-        server.runCommand("fill 298 -61 303 302 -61 305 minecraft:farmland[moisture=7]");
-        server.runCommand("fill 298 -60 303 302 -60 305 minecraft:wheat[age=7]");
-        c.runOnClient(mc -> Modules.AUTO_FARM.enabled = true);
-        c.waitTicks(30);
-        c.runOnClient(mc -> {
-            int wheat = mc.player.getInventory().countItem(net.minecraft.world.item.Items.WHEAT);
-            var state = mc.level.getBlockState(new net.minecraft.core.BlockPos(300, -60, 304));
-            System.out.println("[test] harvested " + wheat + " wheat, field is now " + state);
-            check(wheat == 10 && state.is(net.minecraft.world.level.block.Blocks.WHEAT), "auto farm");
-            Modules.AUTO_FARM.enabled = false;
-            Modules.MOB_OUTLINE.enabled = true;
-        });
-        server.runCommand("fill 292 -60 308 310 -52 312 minecraft:stone");
-        server.runCommand("setblock 298 -58 310 minecraft:diamond_ore");
-        server.runCommand("setblock 299 -58 310 minecraft:diamond_ore");
-        server.runCommand("setblock 303 -57 309 minecraft:gold_ore");
-        server.runCommand("setblock 301 -59 310 minecraft:chest");
-        server.runCommand("summon minecraft:zombie 297 -60 316 {NoAI:1b,PersistenceRequired:1b}");
-        server.runCommand("summon minecraft:cow 304 -60 316 {NoAI:1b}");
-        server.runCommand("tp @a 300.5 -60 296.5 0 -5");
-        c.waitTicks(40);
-        c.takeScreenshot("mobs");
-        c.runOnClient(mc -> Modules.XRAY.enabled = true);
-        c.waitTicks(80);
-        c.takeScreenshot("xray");
-        c.runOnClient(mc -> {
-            Modules.XRAY.enabled = false;
-            Modules.MOB_OUTLINE.enabled = false;
-            Modules.BASE_FINDER.enabled = true;
-        });
-        server.runCommand("fill 320 -60 320 324 -59 321 minecraft:barrel");
-        c.waitTicks(60);
-        c.runOnClient(mc -> {
-            System.out.println("[test] waypoints " + Waypoints.ALL.stream().map(w -> w.name).toList());
-            check(Waypoints.ALL.stream().anyMatch(w -> w.name.startsWith("Base (20")), "base finder");
-            Modules.BASE_FINDER.enabled = false;
-            Modules.NO_FALL.enabled = false;
-            Modules.FAST_MINE.enabled = false;
-            ClickGui.resetPanels();
-        });
-        c.waitTicks(20);
-        c.takeScreenshot("xray-off");
+        // Nothing unfair is left.
+        check(Modules.ALL.stream().noneMatch(m -> m.name.matches("Fly|Noclip|Speed|NoFall|FastMine|AutoFarm|Xray|MobOutline|BaseFinder|Freecam|BlockESP")),
+                "unfair modules");
+        c.runOnClient(mc -> ClickGui.resetPanels());
         server.runCommand("time set midnight");
         c.waitTicks(20);
         c.takeScreenshot("night");

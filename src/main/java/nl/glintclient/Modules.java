@@ -9,7 +9,7 @@ import nl.glintclient.Setting.Slider;
 import nl.glintclient.Setting.Toggle;
 
 public final class Modules {
-    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD", "Media", "Sandbox"};
+    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD", "Media"};
     private static final String[] POSITIONS =
             {"Top Left", "Middle Left", "Bottom Left", "Top Right", "Middle Right", "Bottom Right"};
 
@@ -214,28 +214,6 @@ public final class Modules {
             new Action("Save my position", Waypoints::addHere),
             wpLabels, wpBeams, wpBeamStyle, wpPath, wpArrowStyle, wpArrowColor, wpArrowLength, wpDeath, wpDelete, wpFlySpeed, wpDistance);
 
-    public static final Slider freecamSpeed = new Slider("Speed", 2, 60, 1, 14, " b/s");
-    public static final Module FREECAM = new Module("World", "Freecam", false,
-            "Fly around with a loose camera. Singleplayer, or creative mode on a server.", freecamSpeed);
-
-    public static final Toggle espDiamond = new Toggle("Diamond", true);
-    public static final Toggle espDebris = new Toggle("Ancient debris", true);
-    public static final Toggle espEmerald = new Toggle("Emerald", false);
-    public static final Toggle espGold = new Toggle("Gold", false);
-    public static final Toggle espIron = new Toggle("Iron", false);
-    public static final Toggle espRedstone = new Toggle("Redstone", false);
-    public static final Toggle espLapis = new Toggle("Lapis", false);
-    public static final Toggle espCoal = new Toggle("Coal", false);
-    public static final Toggle espChests = new Toggle("Chests and barrels", true);
-    public static final Toggle espSpawners = new Toggle("Spawners", true);
-    public static final Setting.Text espCustom = new Setting.Text("Other blocks");
-    public static final Slider espRange = new Slider("Range", 16, 128, 8, 64, "m");
-    public static final Toggle espFill = new Toggle("Fill", true);
-    public static final Module BLOCK_ESP = new Module("World", "BlockESP", false,
-            "See blocks through walls, in singleplayer or creative. Other blocks: oak_log, tnt",
-            espRange, espFill, espDiamond, espDebris, espEmerald, espGold, espIron, espRedstone, espLapis, espCoal,
-            espChests, espSpawners, espCustom);
-
     // HUD
     public static final Choice listPosition = new Choice("Position", POSITIONS);
     public static final Toggle listRainbow = new Toggle("Rainbow", true);
@@ -327,8 +305,8 @@ public final class Modules {
     public static final Toggle fortressDelete = new Toggle("Delete the waypoint when you arrive", true);
     public static final Toggle fortressMap = new Toggle("Also on Xaero's Minimap", true);
     public static final Module FORTRESS = new Module("World", "FortressFinder", false,
-            "Singleplayer: finds the nearest fortress. On servers: marks a fortress as soon as you see it.",
-            new Action("Find nearest (singleplayer)", Fortress::locate), fortressGuide, fortressDelete, fortressMap);
+            "Marks a Nether fortress as soon as you see it.",
+            fortressGuide, fortressDelete, fortressMap);
 
     public static final Toggle searchArrow = new Toggle("Arrow to the next part", true);
     public static final Toggle searchMap = new Toggle("Small map", true);
@@ -336,36 +314,6 @@ public final class Modules {
             "Remembers which parts of the Nether you have searched and leads you to the nearest new one.",
             searchArrow, searchMap, new Action("Start again on this server", NetherSearch::reset));
 
-    // Sandbox: only in your own world, see Access
-    public static final Module FLY = new Module("Sandbox", "Fly", false,
-            "Creative flight in survival: press jump twice. Singleplayer only.");
-    public static final Module NOCLIP = new Module("Sandbox", "Noclip", false,
-            "Fly through blocks. Turning it off puts you above ground. Singleplayer only.");
-    public static final Slider speedWalk = new Slider("Walking", 1, 6, 0.5, 2, "x");
-    public static final Slider speedJump = new Slider("Jumping", 1, 4, 0.5, 1.5, "x");
-    public static final Module SPEED = new Module("Sandbox", "Speed", false,
-            "Walk faster and jump higher. Singleplayer only.", speedWalk, speedJump);
-    public static final Module NO_FALL = new Module("Sandbox", "NoFall", false, "No fall damage. Singleplayer only.");
-    public static final Slider mineSpeed = new Slider("Speed", 1, 20, 1, 5, "x");
-    public static final Module FAST_MINE = new Module("Sandbox", "FastMine", false,
-            "Mine faster. Singleplayer only.", mineSpeed);
-    public static final Slider farmRange = new Slider("Range", 1, 8, 1, 4, " blocks");
-    public static final Module AUTO_FARM = new Module("Sandbox", "AutoFarm", false,
-            "Harvests and replants ripe crops around you. Singleplayer only.", farmRange);
-    public static final Toggle xrayStorage = new Toggle("Chests and spawners", true);
-    public static final Setting.Text xrayCustom = new Setting.Text("Other blocks");
-    public static final Module XRAY = new Module("Sandbox", "Xray", false,
-            "Only shows ores. Singleplayer or a server on your own computer.", xrayStorage, xrayCustom);
-    public static final Toggle outlineMonsters = new Toggle("Monsters", true);
-    public static final Toggle outlineAnimals = new Toggle("Animals and others", true);
-    public static final Module MOB_OUTLINE = new Module("Sandbox", "MobOutline", false,
-            "Outlines mobs through walls, never players. Singleplayer or a server on your own computer.",
-            outlineMonsters, outlineAnimals);
-    public static final Slider baseBlocks = new Slider("Blocks needed", 3, 40, 1, 8, "");
-    public static final Module BASE_FINDER = new Module("Sandbox", "BaseFinder", false,
-            "Saves a waypoint where many chests, furnaces and hoppers are. Singleplayer or your own computer.", baseBlocks);
-
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKINS, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, BACKBLING, CAPE,
-            WAYPOINTS, FORTRESS, NETHER_SEARCH, FREECAM, BLOCK_ESP, ARRAY_LIST, FPS, COORDS, NOTICES, TRANSLATOR, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD,
-            FLY, NOCLIP, SPEED, NO_FALL, FAST_MINE, AUTO_FARM, XRAY, MOB_OUTLINE, BASE_FINDER);
+            WAYPOINTS, FORTRESS, NETHER_SEARCH, ARRAY_LIST, FPS, COORDS, NOTICES, TRANSLATOR, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD);
 }

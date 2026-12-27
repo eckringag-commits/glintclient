@@ -6,16 +6,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -23,7 +17,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -71,54 +64,10 @@ public final class Fortress {
     private static boolean changed;
     private static boolean unsaved;
     private static int ticks;
-    private static volatile BlockPos located;
-    private static volatile boolean notFound;
-    private static volatile boolean searching;
-
-    // ---- Singleplayer ----
-
-    public static void locate() {
-        Minecraft mc = Minecraft.getInstance();
-        MinecraftServer server = mc.getSingleplayerServer();
-        if (server == null || mc.player == null) {
-            Access.message("Searching far away only works in singleplayer. On a server: look around in the Nether.");
-            return;
-        }
-        if (searching) return;
-        searching = true;
-        Access.message("Searching for a fortress...");
-        UUID id = mc.player.getUUID();
-        server.execute(() -> {
-            try {
-                ServerPlayer p = server.getPlayerList().getPlayer(id);
-                ServerLevel nether = server.getLevel(Level.NETHER);
-                if (p == null || nether == null) return;
-                // One block in the Nether is eight in the Overworld.
-                double scale = p.level() == nether ? 1 : p.level().dimensionType().coordinateScale() / nether.dimensionType().coordinateScale();
-                BlockPos from = BlockPos.containing(p.getX() * scale, 64, p.getZ() * scale);
-                var fortress = nether.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.FORTRESS);
-                var found = nether.getChunkSource().getGenerator()
-                        .findNearestMapStructure(nether, HolderSet.direct(fortress), from, 100, false);
-                if (found == null) notFound = true;
-                else located = found.getFirst();
-            } finally {
-                searching = false;
-            }
-        });
-    }
 
     // ---- Client ----
 
     public static void tick(Minecraft mc) {
-        if (notFound) {
-            notFound = false;
-            Access.message("No fortress found in this world");
-        }
-        BlockPos result = located;
-        if (result != null) {
-            located = null;
-            save(result.getX(), 64, result.getZ());
-        }
         // Xaero's keeps a list per dimension, so this waits until you are in the Nether.
         if (Modules.fortressMap.on && mc.player != null && ticks % 20 == 0 && XaeroMap.available()) {
             for (Waypoints.Waypoint w : Waypoints.here()) {

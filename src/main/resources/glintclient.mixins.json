@@ -2,9 +2,8 @@
   "required": true,
   "package": "nl.glintclient.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["SlowSwingMixin", "SkyMixin", "HandMixin", "CameraMixin", "KeyboardInputMixin", "EntityMixin",
-    "MinecraftMixin", "GameRendererMixin", "ItemStackMixin", "RenderTypeAccessor",
-    "PlayerMixin", "BlockStateMixin", "BlockMixin", "FluidMixin", "LightTextureMixin", "FogMixin", "FogColorMixin", "SkinMixin", "ElytraMixin",
+  "client": ["SlowSwingMixin", "SkyMixin", "HandMixin", "ItemStackMixin", "RenderTypeAccessor",
+    "LightTextureMixin", "FogMixin", "FogColorMixin", "SkinMixin", "ElytraMixin",
     "KnifeHandMixin", "KnifeLayerMixin", "AvatarStateMixin", "AvatarRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }
