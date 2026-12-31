@@ -17,8 +17,6 @@ public final class Hud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
         Spotify.render(g, mc.font);
-        Waypoints.renderHud(g, mc);
-        NetherSearch.render(g, mc.font, mc.player);
         Lyrics.render(g, mc.font);
         Notices.render(g, mc.font);
         for (String position : Modules.listPosition.options()) {

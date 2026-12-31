@@ -10,6 +10,9 @@ import org.joml.Vector4f;
 
 /** Colored haze in the distance. Water, lava, blindness and darkness keep their own fog. */
 public final class Haze {
+    /** How far you can see through the haze; used by the automatic test. */
+    public static volatile float fogEnd = 96;
+
     public static int color() {
         return color(Modules.hazeColor.get());
     }

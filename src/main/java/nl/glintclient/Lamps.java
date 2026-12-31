@@ -298,7 +298,20 @@ public final class Lamps {
         }
 
         private void disc(Vec3 middle, Vec3 side, Vec3 up, double r, int color, double alpha) {
-            WaypointArt.disc(pose, out, middle, side, up, r, Colors.alpha(color, alpha), Colors.alpha(color, alpha * 0.35), Colors.alpha(color, 0));
+            int in = Colors.alpha(color, alpha);
+            int half = Colors.alpha(color, alpha * 0.35);
+            int edge = Colors.alpha(color, 0);
+            int steps = 18;
+            for (int i = 0; i < steps; i++) {
+                double a = Math.TAU * i / steps;
+                double b = Math.TAU * (i + 1) / steps;
+                Vec3 l = side.scale(Math.cos(a) * r).add(up.scale(Math.sin(a) * r));
+                Vec3 k = side.scale(Math.cos(b) * r).add(up.scale(Math.sin(b) * r));
+                Vec3 lm = middle.add(l.scale(0.45));
+                Vec3 km = middle.add(k.scale(0.45));
+                Trails.quad(pose, out, middle, middle, km, lm, in, in, half, half);
+                Trails.quad(pose, out, lm, km, middle.add(k), middle.add(l), half, half, edge, edge);
+            }
         }
     }
 }

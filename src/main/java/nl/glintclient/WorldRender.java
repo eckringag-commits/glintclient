@@ -18,7 +18,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import nl.glintclient.mixin.RenderTypeAccessor;
 
-/** Everything that is drawn in the world: ribbons, beams, arrows and block outlines. */
+/** Everything that is drawn in the world: ribbons, circles, lampposts and hitboxes. */
 public final class WorldRender {
     private static final RenderType[] GLOW = new RenderType[2];
 
@@ -67,10 +67,6 @@ public final class WorldRender {
             Lamps.render(stack.last(), context.consumers().getBuffer(glow(true)), camera.position(), false);
             finish(context, glow(true));
             Lamps.render(stack.last(), context.consumers().getBuffer(glow(false)), camera.position(), true);
-            finish(context, glow(false));
-        }
-        if (Modules.WAYPOINTS.enabled) {
-            Waypoints.render(stack.last(), context.consumers().getBuffer(glow(false)), camera.position(), mc.player, partial);
             finish(context, glow(false));
         }
         if (Modules.HITBOXES.enabled && mc.level != null) {

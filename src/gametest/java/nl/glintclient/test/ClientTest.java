@@ -9,14 +9,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.world.phys.Vec3;
 import nl.glintclient.ClickGui;
-import nl.glintclient.FlyTo;
 import nl.glintclient.GlintTexture;
 import nl.glintclient.Module;
 import nl.glintclient.Modules;
 import nl.glintclient.Skies;
 import nl.glintclient.Trails;
-import nl.glintclient.WaypointScreen;
-import nl.glintclient.Waypoints;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClientTest implements FabricClientGameTest {
@@ -65,9 +62,6 @@ public final class ClientTest implements FabricClientGameTest {
             world.getServer().runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate[enchantment_glint_override=true]");
 
             c.runOnClient(mc -> {
-                Waypoints.add("Home", 12, mc.player.getBlockY(), 25);
-                Waypoints.add("Mine", -40, 12, 300);
-                Waypoints.target = Waypoints.ALL.get(0);
                 Modules.FPS.enabled = true;
                 Modules.COORDS.enabled = true;
             });
@@ -101,7 +95,7 @@ public final class ClientTest implements FabricClientGameTest {
                 Modules.skyStyle.set("Galaxy");
                 mc.player.setXRot(10);
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                for (Module m : Modules.ALL) m.enabled = !m.category.matches("World|Media") || m == Modules.WAYPOINTS;
+                for (Module m : Modules.ALL) m.enabled = !m.category.equals("Media");
             });
 
             where(c, world, "before trails");
@@ -154,31 +148,8 @@ public final class ClientTest implements FabricClientGameTest {
             c.runOnClient(mc -> Modules.glintEffect.set("None"));
 
 
-            // Fly over a wall in survival, land without damage and without keeping flight.
-            world.getServer().runCommand("execute at @p run fill ~-20 ~ ~20 ~20 ~15 ~20 minecraft:stone");
-            c.waitTicks(20);
-            Vec3 body = c.computeOnClient(mc -> mc.player.position());
-            Vec3 goal = body.add(0, 0, 70);
-            c.runOnClient(mc -> {
-                Modules.WAYPOINTS.enabled = true;
-                FlyTo.start(Waypoints.temporary(Math.floor(goal.x), Math.floor(goal.y), Math.floor(goal.z)));
-            });
-            c.waitTicks(40);
-            c.takeScreenshot("flying");
-            int took = c.waitFor(mc -> FlyTo.goal() == null, 800);
-            c.waitTicks(20);
-            c.runOnClient(mc -> {
-                double off = mc.player.position().distanceTo(goal);
-                System.out.println("[test] flight took " + took + " more ticks, " + off + " from goal, health "
-                        + mc.player.getHealth() + ", mayfly " + mc.player.getAbilities().mayfly);
-                check(off < 2, "missed the goal by " + off);
-                check(mc.player.getHealth() == mc.player.getMaxHealth(), "damage while flying");
-                check(!mc.player.getAbilities().mayfly, "still able to fly in survival");
-            });
-
             // Spotify display with a made-up song; the link itself only exists on Windows.
             c.runOnClient(mc -> {
-                Waypoints.target = Waypoints.ALL.get(0);
                 Modules.SPOTIFY.enabled = true;
             });
             c.waitTicks(40);
@@ -215,7 +186,6 @@ public final class ClientTest implements FabricClientGameTest {
 
             sounds(c);
             night(c, world);
-            fortress(c, world);
 
             // The menu with real keys and clicks: in and out of the settings in three ways.
             c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
@@ -248,7 +218,7 @@ public final class ClientTest implements FabricClientGameTest {
             c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             c.waitTicks(2);
             check(opened(c) == null, "escape goes back");
-            for (Module m : new Module[] {Modules.FORTRESS, Modules.WAYPOINTS, Modules.SHORTS}) {
+            for (Module m : new Module[] {Modules.COORDS, Modules.SHORTS}) {
                 c.runOnClient(mc -> ((ClickGui) mc.screen).open(m));
                 c.waitTicks(12);
                 c.takeScreenshot("gui-" + m.name);
@@ -259,7 +229,6 @@ public final class ClientTest implements FabricClientGameTest {
                     {Modules.AURA, Modules.auraStyle, "Magic Circle"}, {Modules.AURA, Modules.auraColor, "Fire"},
                     {Modules.SKY, Modules.skyStyle, "Vaporwave"}, {Modules.SKY, Modules.skyStyle, "Aurora"},
                     {Modules.HAZE, Modules.hazeColor, "Pink"}, {Modules.LAMPS, Modules.lampStyle, "Modern"},
-                    {Modules.WAYPOINTS, Modules.wpArrowStyle, "Floating"},
                     {Modules.KNIFE, Modules.knifeStyle, "Hunter"}, {Modules.KNIFE, Modules.knifeFinish, "Galaxy"},
                     {Modules.SKIN_3D, Modules.skinWho, "Only me"}, {Modules.SKINS, Modules.skinStyle, "Shadow King"}, {Modules.BACKBLING, Modules.blingStyle, "Spell Book"}, {Modules.JUMP, Modules.jumpStyle, "Mandala"}, {Modules.JUMP, Modules.jumpColor, "Galaxy"}};
             for (int i = 0; i < pictures.length; i++) {
@@ -295,9 +264,9 @@ public final class ClientTest implements FabricClientGameTest {
             c.waitTicks(2);
             check(ClickGui.PANELS[0].y > 50, "dragging a window: " + ClickGui.PANELS[0].x + " " + ClickGui.PANELS[0].y);
             ClickGui.resetPanels();
-            c.setScreen(WaypointScreen::new);
+            c.setScreen(nl.glintclient.SoundScreen::new);
             c.waitTicks(12);
-            c.takeScreenshot("waypoints");
+            c.takeScreenshot("sounds-tab");
             c.setScreen(() -> null);
             c.runOnClient(mc -> {
                 for (Module m : Modules.ALL) m.enabled = false;
@@ -306,137 +275,6 @@ public final class ClientTest implements FabricClientGameTest {
         }
 
         System.out.println("[test] everything passed");
-    }
-
-    private static void fortress(ClientGameTestContext c, TestSingleplayerContext world) {
-        var server = world.getServer();
-        // Bricks behind a wall must stay secret, bricks in sight must be found.
-        server.runCommand("gamemode creative @a");
-        server.runCommand("execute in minecraft:the_nether run forceload add 3000 3000 3063 3063");
-        c.waitTicks(60);
-        server.runCommand("execute in minecraft:the_nether run fill 3005 90 3005 3035 100 3030 minecraft:air");
-        server.runCommand("execute in minecraft:the_nether run fill 3005 101 3005 3035 101 3030 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3005 90 3031 3035 101 3031 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3010 89 3005 3030 89 3030 minecraft:netherrack");
-        // A closed room, and behind its wall a cave with a big piece of fortress.
-        server.runCommand("execute in minecraft:the_nether run fill 3000 86 3032 3063 106 3032 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3000 86 3031 3063 106 3031 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3004 90 3004 3004 101 3031 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3036 90 3004 3036 101 3031 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3004 90 3004 3036 101 3004 minecraft:netherrack");
-        server.runCommand("execute in minecraft:the_nether run fill 3001 88 3033 3062 100 3046 minecraft:air");
-        server.runCommand("execute in minecraft:the_nether run fill 3002 90 3038 3061 95 3042 minecraft:nether_bricks");
-        server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3008.5 0 0");
-        c.waitTicks(20);
-        c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:the_nether") && mc.screen == null, 1200);
-        long before = fortresses(c);
-        c.runOnClient(mc -> {
-            Modules.FORTRESS.enabled = true;
-            Modules.NETHER_SEARCH.enabled = true;
-            Modules.WAYPOINTS.enabled = false;
-        });
-        c.waitTicks(200);
-        c.takeScreenshot("search");
-        boolean secret = c.computeOnClient(mc -> !nl.glintclient.NetherSearch.isDone(3020, 3034));
-        System.out.println("[test] haze ends at " + nl.glintclient.Fortress.fogEnd + ", square still open " + secret
-                + ", target " + c.computeOnClient(mc -> Waypoints.target == null ? null : Waypoints.target.name + " " + Waypoints.target.x + " " + Waypoints.target.z));
-        check(secret, "the search gave away a hidden fortress");
-        check(c.computeOnClient(mc -> Waypoints.target.name).equals("Search here"), "the search arrow");
-        check(fortresses(c) == before, "a hidden fortress was given away");
-        // Something small that a player built is not a fortress. The real one is away for a moment.
-        server.runCommand("execute in minecraft:the_nether run fill 3002 90 3038 3061 95 3042 minecraft:air");
-        c.waitTicks(200);
-        server.runCommand("execute in minecraft:the_nether run fill 3017 90 3018 3023 95 3024 minecraft:nether_bricks");
-        c.waitTicks(100);
-        c.takeScreenshot("fortress-fake");
-        check(fortresses(c) == before, "a small build was taken for a fortress");
-        server.runCommand("execute in minecraft:the_nether run fill 3017 90 3018 3023 95 3024 minecraft:air");
-        server.runCommand("execute in minecraft:the_nether run fill 3002 90 3038 3061 95 3042 minecraft:nether_bricks");
-        c.waitTicks(200);
-        check(fortresses(c) == before, "a hidden fortress was given away after a while");
-        server.runCommand("execute in minecraft:the_nether run fill 3018 90 3031 3022 94 3031 minecraft:air");
-        server.runCommand("execute in minecraft:the_nether run fill 3018 90 3032 3022 94 3032 minecraft:air");
-        int took = c.waitFor(mc -> fortressHere() != null, 200);
-        System.out.println("[test] recognised after " + took + " ticks");
-        c.takeScreenshot("fortress");
-        check(c.computeOnClient(mc -> nl.glintclient.NetherSearch.isDone(3020, 3034)), "square is done after finding");
-        long after = fortresses(c);
-        System.out.println("[test] fortress waypoints before " + before + ", after opening the wall " + after);
-        check(after == before + 1, "a visible fortress was not found");
-        c.waitTicks(60);
-        Waypoints.Waypoint found = c.computeOnClient(mc -> fortressHere());
-        int onMap = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
-        c.takeScreenshot("fortress-map");
-        check(c.computeOnClient(mc -> Modules.WAYPOINTS.enabled), "a found fortress has to be on the screen");
-        // The far end of a wide fortress is not a new one, another fortress is.
-        double[] ground = {0, 0, 0, 0};
-        for (int x = 0; x <= 320; x += 32) nl.glintclient.Fortress.grow(ground, new double[] {x, 0, x + 15, 15});
-        check(ground[2] == 335, "one wide fortress, " + ground[2]);
-        check(!nl.glintclient.Fortress.grow(ground, new double[] {400, 0, 415, 15}), "another fortress");
-        check(found.area != null && found.area[2] > found.area[0], "the ground of the fortress");
-        // An old second waypoint on the same fortress goes away.
-        c.runOnClient(mc -> {
-            Waypoints.Waypoint twice = Waypoints.add("Fortress", found.x + 1, found.y, found.z);
-            twice.dimension = found.dimension;
-        });
-        server.runCommand("execute in minecraft:the_nether run forceload add 3064 3000 3079 3015");
-        server.runCommand("execute in minecraft:the_nether run fill 3065 89 3001 3073 98 3009 minecraft:air");
-        server.runCommand("execute in minecraft:the_nether run fill 3066 90 3002 3072 97 3008 minecraft:nether_bricks");
-        c.waitFor(mc -> Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress")).count() == before + 1, 1200);
-        // Walk up to it with the setting off: the waypoint stays, only the arrow stops.
-        c.runOnClient(mc -> Modules.fortressDelete.on = false);
-        server.runCommand("execute in minecraft:the_nether run tp @a " + (found.x + 0.5) + " 90 " + (found.z - 8) + " 0 0");
-        c.waitTicks(100);
-        c.takeScreenshot("fortress-near");
-        check(fortresses(c) == before + 1, "the waypoint was deleted on arrival");
-        check(c.computeOnClient(mc -> Waypoints.target != found), "the arrow still points at the fortress");
-        // The normal way: go off a little and come back. Gone from both, and it does not come back while still in sight.
-        c.runOnClient(mc -> Modules.fortressDelete.on = true);
-        c.waitTicks(20);
-        check(fortresses(c) == before + 1, "deleted without having been away");
-        server.runCommand("execute in minecraft:the_nether run tp @a 3020.5 90 3008.5 0 0");
-        c.waitTicks(40);
-        check(fortresses(c) == before + 1, "deleted too early");
-        server.runCommand("execute in minecraft:the_nether run tp @a " + (found.x + 0.5) + " 90 " + (found.z - 8) + " 0 0");
-        c.waitTicks(100);
-        int afterVisit = c.computeOnClient(mc -> nl.glintclient.XaeroMap.count(found));
-        System.out.println("[test] on Xaero's map " + onMap + ", after arriving " + afterVisit + ", own waypoints " + fortresses(c));
-        check(onMap == 1 && afterVisit == 0 && fortresses(c) == before, "waypoint on the map");
-        // On to the next square: walk into its middle and it has to be done.
-        double[] goal = c.computeOnClient(mc -> new double[] {Waypoints.target.x, Waypoints.target.z});
-        System.out.println("[test] next square " + goal[0] + " " + goal[1]);
-        server.runCommand("gamemode spectator @a");
-        server.runCommand("execute in minecraft:the_nether run tp @a " + goal[0] + " 90 " + goal[1]);
-        c.waitTicks(60);
-        c.runOnClient(mc -> {
-            check(nl.glintclient.NetherSearch.isDone(goal[0], goal[1]), "middle of a square");
-            System.out.println("[test] then " + (Waypoints.target == null ? null : Waypoints.target.x + " " + Waypoints.target.z));
-            check(Waypoints.target != null && (Waypoints.target.x != goal[0] || Waypoints.target.z != goal[1]), "a new goal");
-            Modules.CLEAR_VIEW.enabled = true;
-        });
-        c.waitTicks(40);
-        System.out.println("[test] haze without fog ends at " + nl.glintclient.Fortress.fogEnd);
-        check(nl.glintclient.Fortress.fogEnd > 1000, "clear view");
-        c.takeScreenshot("search-next");
-        c.runOnClient(mc -> {
-            Modules.FORTRESS.enabled = false;
-            Modules.NETHER_SEARCH.enabled = false;
-            Modules.CLEAR_VIEW.enabled = false;
-        });
-        server.runCommand("execute in minecraft:overworld run tp @a 0.5 -60 0.5 0 0");
-        c.waitTicks(20);
-        c.waitFor(mc -> mc.level != null && Waypoints.dimension().equals("minecraft:overworld") && mc.screen == null, 1200);
-        server.runCommand("gamemode survival @a");
-        c.waitTicks(20);
-    }
-
-    private static Waypoints.Waypoint fortressHere() {
-        String here = Waypoints.world();
-        return Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress") && w.world.equals(here)).findFirst().orElse(null);
-    }
-
-    private static long fortresses(ClientGameTestContext c) {
-        return c.computeOnClient(mc -> Waypoints.ALL.stream().filter(w -> w.name.equals("Fortress")).count());
     }
 
     private static void where(ClientGameTestContext c, TestSingleplayerContext world, String when) {
@@ -454,7 +292,7 @@ public final class ClientTest implements FabricClientGameTest {
         server.runCommand("tp @a 300.5 -60 300.5 0 20");
         c.waitTicks(60);
         // Nothing unfair is left.
-        check(Modules.ALL.stream().noneMatch(m -> m.name.matches("Fly|Noclip|Speed|NoFall|FastMine|AutoFarm|Xray|MobOutline|BaseFinder|Freecam|BlockESP")),
+        check(Modules.ALL.stream().noneMatch(m -> m.name.matches("Fly|Noclip|Speed|NoFall|FastMine|AutoFarm|Xray|MobOutline|BaseFinder|Freecam|BlockESP|Waypoints|FortressFinder|NetherSearch")),
                 "unfair modules");
         c.runOnClient(mc -> ClickGui.resetPanels());
         server.runCommand("time set midnight");
@@ -990,9 +828,16 @@ public final class ClientTest implements FabricClientGameTest {
         });
         c.waitTicks(5);
         c.takeScreenshot("haze");
-        double end = nl.glintclient.Fortress.fogEnd;
+        double end = nl.glintclient.Haze.fogEnd;
         System.out.println("[test] haze ends at " + end);
         check(end == 48, "haze distance");
+        c.runOnClient(mc -> {
+            Modules.HAZE.enabled = false;
+            Modules.CLEAR_VIEW.enabled = true;
+        });
+        c.waitTicks(5);
+        check(nl.glintclient.Haze.fogEnd > 1000, "clear view");
+        c.runOnClient(mc -> Modules.CLEAR_VIEW.enabled = false);
         c.runOnClient(mc -> {
             Modules.HAZE.enabled = false;
             Modules.WINGS.enabled = true;
@@ -1105,25 +950,6 @@ public final class ClientTest implements FabricClientGameTest {
         System.out.println("[test] lampposts " + lamps + ", light " + bright + ", after " + after + ", server untouched " + serverAir + ", clean " + clean);
         check(lamps > 5 && bright >= 11 && after == 0 && serverAir && clean, "lampposts");
         server.runCommand("time set noon");
-
-        // The looks of the waypoints.
-        c.runOnClient(mc -> mc.player.setXRot(18));
-        for (String style : Modules.wpArrowStyle.options()) {
-            c.runOnClient(mc -> {
-                Modules.wpArrowStyle.set(style);
-                var t = Waypoints.target.pos();
-                mc.player.setYRot((float) Math.toDegrees(Math.atan2(-(t.x - mc.player.getX()), t.z - mc.player.getZ())));
-            });
-            c.waitTicks(3);
-            c.takeScreenshot("arrows-" + style);
-        }
-        double[] stand = c.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
-        c.runOnClient(mc -> Modules.wpArrowStyle.set("Chevrons"));
-        server.runCommand("execute as @a at @s run tp @s 12.5 ~ 17.5 0 -5");
-        c.waitTicks(10);
-        c.takeScreenshot("waypoint-near");
-        server.runCommand("tp @a " + stand[0] + " " + stand[1] + " " + stand[2] + " 0 0");
-        c.waitTicks(10);
 
         // Glints up close.
         for (String style : new String[] {"Dragon Fire", "Hex Shield", "Liquid Silk", "Hearts", "Cyber", "Rainbow Bubbles"}) {

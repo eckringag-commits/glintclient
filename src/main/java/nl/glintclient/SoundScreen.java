@@ -57,7 +57,7 @@ public final class SoundScreen extends ScaledScreen {
     @Override
     protected void draw(GuiGraphics g, int mx, int my, float delta) {
         buttons.clear();
-        tabs(g, 2, mx, my);
+        tabs(g, 1, mx, my);
         window(g, left, top, WIDTH, HEIGHT, "Sounds");
         String status = Sounds.voiceChatReady() ? "\u00a7aVoice chat connected: others can hear this"
                 : Sounds.pluginLoaded ? "\u00a7eVoice chat is not connected" : "\u00a7eSimple Voice Chat is not installed";
@@ -115,7 +115,7 @@ public final class SoundScreen extends ScaledScreen {
     @Override
     protected boolean click(double mx, double my, int button) {
         binding = null;
-        if (clickTab(mx, my, 2)) return true;
+        if (clickTab(mx, my, 1)) return true;
         for (Button b : List.copyOf(buttons)) {
             if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + 14) {
                 b.run.run();

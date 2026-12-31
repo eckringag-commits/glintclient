@@ -9,7 +9,7 @@ import nl.glintclient.Setting.Slider;
 import nl.glintclient.Setting.Toggle;
 
 public final class Modules {
-    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "World", "HUD", "Media"};
+    public static final String[] CATEGORIES = {"Visuals", "Cosmetics", "HUD", "Media"};
     private static final String[] POSITIONS =
             {"Top Left", "Middle Left", "Bottom Left", "Top Right", "Middle Right", "Bottom Right"};
 
@@ -195,25 +195,6 @@ public final class Modules {
             "Wear any cape. Only you see it. Your own capes: png files of 64x32 in the folder.",
             capeStyle, new Action("Open folder", Capes::openFolder), new Action("Refresh list", Capes::scan));
 
-    // Waypoints
-    public static final Toggle wpLabels = new Toggle("Labels", true);
-    public static final Toggle wpBeams = new Toggle("Beams", true);
-    public static final Toggle wpPath = new Toggle("Arrows on the ground", true);
-    public static final Choice wpArrowStyle = new Choice("Arrow style", "Chevrons", "Floating", "Ribbon", "Dots");
-    public static final Choice wpArrowColor = new Choice("Arrow color", "Waypoint", "Rainbow", "Menu color", "White");
-    public static final Slider wpArrowLength = new Slider("Arrow distance", 6, 40, 1, 20, "m");
-    public static final Choice wpBeamStyle = new Choice("Beam style", "Spiral", "Simple");
-    public static final Toggle wpDeath = new Toggle("Save death location", true);
-    public static final Slider wpDistance = new Slider("Max distance", 100, 10000, 100, 10000, "m");
-    public static final Toggle wpDelete = new Toggle("Delete on arrival", true);
-    public static final Slider wpFlySpeed = new Slider("Fly speed", 5, 60, 1, 20, " b/s");
-    public static final Module WAYPOINTS = new Module("World", "Waypoints", true,
-            "Save places, get guided to them or fly there.",
-            new Action("Open waypoints / enter coords",
-                    () -> Minecraft.getInstance().setScreen(new WaypointScreen())),
-            new Action("Save my position", Waypoints::addHere),
-            wpLabels, wpBeams, wpBeamStyle, wpPath, wpArrowStyle, wpArrowColor, wpArrowLength, wpDeath, wpDelete, wpFlySpeed, wpDistance);
-
     // HUD
     public static final Choice listPosition = new Choice("Position", POSITIONS);
     public static final Toggle listRainbow = new Toggle("Rainbow", true);
@@ -301,19 +282,6 @@ public final class Modules {
             new Action("Open sounds", () -> Minecraft.getInstance().setScreen(new SoundScreen())),
             soundVolume, soundOwnVolume, soundStop);
 
-    public static final Toggle fortressGuide = new Toggle("Guide me there", true);
-    public static final Toggle fortressDelete = new Toggle("Delete the waypoint when you arrive", true);
-    public static final Toggle fortressMap = new Toggle("Also on Xaero's Minimap", true);
-    public static final Module FORTRESS = new Module("World", "FortressFinder", false,
-            "Marks a Nether fortress as soon as you see it.",
-            fortressGuide, fortressDelete, fortressMap);
-
-    public static final Toggle searchArrow = new Toggle("Arrow to the next part", true);
-    public static final Toggle searchMap = new Toggle("Small map", true);
-    public static final Module NETHER_SEARCH = new Module("World", "NetherSearch", false,
-            "Remembers which parts of the Nether you have searched and leads you to the nearest new one.",
-            searchArrow, searchMap, new Action("Start again on this server", NetherSearch::reset));
-
     public static final List<Module> ALL = List.of(GLINT, SKY, SLOW_SWING, HIT, FULLBRIGHT, LAMPS, CLEAR_VIEW, HAZE, HITBOXES, KNIFE, SKINS, SKIN_3D, TRAIL, HALO, AURA, JUMP, WINGS, BACKBLING, CAPE,
-            WAYPOINTS, FORTRESS, NETHER_SEARCH, ARRAY_LIST, FPS, COORDS, NOTICES, TRANSLATOR, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD);
+            ARRAY_LIST, FPS, COORDS, NOTICES, TRANSLATOR, THEME, SPOTIFY, LYRICS, SHORTS, SOUNDBOARD);
 }

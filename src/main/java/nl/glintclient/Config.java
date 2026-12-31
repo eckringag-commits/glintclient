@@ -27,29 +27,6 @@ public final class Config {
         } catch (RuntimeException e) {
             warn("settings.json", e);
         }
-        try {
-            JsonObject root = read("search.json");
-            if (root != null) NetherSearch.load(root);
-        } catch (RuntimeException e) {
-            warn("search.json", e);
-        }
-        try {
-            JsonObject root = read("waypoints.json");
-            if (root != null) {
-                for (JsonElement e : root.getAsJsonArray("waypoints")) {
-                    Waypoints.ALL.add(GSON.fromJson(e, Waypoints.Waypoint.class));
-                }
-                if (root.get("visited") instanceof JsonArray visited) {
-                    for (JsonElement e : visited) Waypoints.VISITED.add(GSON.fromJson(e, Waypoints.Waypoint.class));
-                }
-            }
-        } catch (RuntimeException e) {
-            warn("waypoints.json", e);
-        }
-    }
-
-    public static void saveSearch() {
-        write("search.json", NetherSearch.save());
     }
 
     private static void loadSettings(JsonObject root) {
@@ -66,6 +43,10 @@ public final class Config {
             }
         }
         if (root.get("soundKeys") instanceof JsonObject keys) Sounds.loadKeys(keys);
+        // Up to 2.12.0 there was a third window, World.
+        if (root.get("windows") instanceof JsonArray a && a.size() == (ClickGui.PANELS.length + 1) * 3) {
+            for (int i = 0; i < 3; i++) a.remove(6);
+        }
         if (root.get("windows") instanceof JsonArray a && a.size() == ClickGui.PANELS.length * 3) {
             for (int i = 0; i < ClickGui.PANELS.length; i++) {
                 ClickGui.PANELS[i].x = a.get(i * 3).getAsInt();
@@ -96,13 +77,6 @@ public final class Config {
         root.add("windows", windows);
         root.add("soundKeys", Sounds.saveKeys());
         write("settings.json", root);
-    }
-
-    public static void saveWaypoints() {
-        JsonObject root = new JsonObject();
-        root.add("waypoints", GSON.toJsonTree(Waypoints.ALL));
-        root.add("visited", GSON.toJsonTree(Waypoints.VISITED));
-        write("waypoints.json", root);
     }
 
     private static JsonObject read(String name) {

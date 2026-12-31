@@ -5,7 +5,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment;
-import nl.glintclient.Fortress;
+import nl.glintclient.Haze;
 import nl.glintclient.Modules;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,6 +29,6 @@ public abstract class FogMixin {
             data.skyEnd = far;
             data.cloudEnd = far * 2;
         }
-        Fortress.fogEnd = data.environmentalEnd;
+        Haze.fogEnd = data.environmentalEnd;
     }
 }

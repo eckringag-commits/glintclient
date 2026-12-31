@@ -58,7 +58,6 @@ public final class Preview {
         if (m == Modules.SKY) return Modules.skyStyle;
         if (m == Modules.HAZE) return Modules.hazeColor;
         if (m == Modules.LAMPS) return Modules.lampStyle;
-        if (m == Modules.WAYPOINTS) return Modules.wpArrowStyle;
         return null;
     }
 
@@ -111,7 +110,7 @@ public final class Preview {
             text = option(Modules.knifeStyle) + ", " + option(Modules.knifeFinish);
         } else if (m == Modules.HAZE) {
             haze(g, x, y);
-        } else if (m == Modules.LAMPS || m == Modules.WAYPOINTS) {
+        } else if (m == Modules.LAMPS) {
             String file = option.toLowerCase(Locale.ROOT).replace(" ", "");
             g.blit(Identifier.fromNamespaceAndPath("glintclient", "textures/preview/" + file + ".png"),
                     x, y, x + WIDTH, y + PICTURE, 0, 1, 0, 1);
